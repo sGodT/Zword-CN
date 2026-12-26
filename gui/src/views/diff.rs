@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! The Diff view: this tab's build compared with another open tab's
 //! (`diff_binaries`).
 //!
@@ -366,7 +367,7 @@ impl Default for DiffPane {
     fn default() -> Self {
         Self {
             binary: None,
-            own_label: "This tab".into(),
+            own_label: crate::i18n::tr("This tab").into(),
             partner: None,
             partner_names: PeerNames::default(),
             this_side: Which::Old,
@@ -450,7 +451,8 @@ impl DiffPane {
             match self.peers.iter().find(|peer| peer.uid == uid).cloned() {
                 None => {
                     self.opening = None;
-                    self.notice = Some("The tab picked was closed before it opened.".into());
+                    self.notice =
+                        Some(crate::i18n::tr("The tab picked was closed before it opened.").into());
                 }
                 Some(peer) if peer.binary_id.is_some() => self.pick(&peer),
                 Some(peer) if peer.failed => {
@@ -471,7 +473,9 @@ impl DiffPane {
             return;
         }
         if self.binary.is_some() && (self.partner.is_some() || self.opening.is_some()) {
-            self.drop_diff("This tab opened another file, so the diff was closed.".into());
+            self.drop_diff(
+                crate::i18n::tr("This tab opened another file, so the diff was closed.").into(),
+            );
         }
         self.binary = Some(binary.to_owned());
     }
@@ -860,7 +864,11 @@ impl DiffPane {
         cx: &ListContext<'_>,
     ) -> Option<DiffAction> {
         let Some(binary) = binary else {
-            widgets::empty_state(ui, "Open a binary to compare it with another build.", None);
+            widgets::empty_state(
+                ui,
+                crate::i18n::tr("Open a binary to compare it with another build."),
+                None,
+            );
             return None;
         };
         self.note_binary(binary);
@@ -900,7 +908,9 @@ impl DiffPane {
             let mut retry = false;
             ui.horizontal(|ui| {
                 error_line(ui, &message);
-                retry = ui.add(widgets::small_action("Retry")).clicked();
+                retry = ui
+                    .add(widgets::small_action(crate::i18n::tr("Retry")))
+                    .clicked();
             });
             if retry {
                 self.request_page(&ctx, worker, shown, offset);
@@ -916,7 +926,9 @@ impl DiffPane {
                 if let Some(next) = pages.next
                     && pages.pending.is_none()
                     && pages.error.is_none()
-                    && ui.add(widgets::small_action("Load next page")).clicked()
+                    && ui
+                        .add(widgets::small_action(crate::i18n::tr("Load next page")))
+                        .clicked()
                 {
                     self.request_page(&ctx, worker, shown, next);
                 }
@@ -931,7 +943,9 @@ impl DiffPane {
                     .as_ref()
                     .is_some_and(|meta| !meta.partial.is_empty())
                 {
-                    message.push_str(" The diff is partial, so this is not proof of none.");
+                    message.push_str(crate::i18n::tr(
+                        " The diff is partial, so this is not proof of none.",
+                    ));
                 }
                 widgets::empty_state(ui, &message, None);
             }
@@ -943,12 +957,12 @@ impl DiffPane {
     /// The tabs to compare with, as a list: Enter or a double-click picks.
     fn picker(&mut self, ui: &mut Ui, cx: &ListContext<'_>) {
         ui.horizontal(|ui| {
-            widgets::subheader(ui, "Compare With");
+            widgets::subheader(ui, crate::i18n::tr("Compare With"));
             if self.partner.is_some()
                 && ui
                     .with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.add(widgets::small_action("Cancel"))
-                            .on_hover_text("Keep the diff shown (Esc)")
+                        ui.add(widgets::small_action(crate::i18n::tr("Cancel")))
+                            .on_hover_text(crate::i18n::tr("Keep the diff shown (Esc)"))
                             .clicked()
                     })
                     .inner
@@ -979,7 +993,7 @@ impl DiffPane {
         if self.peers.is_empty() {
             widgets::empty_state(
                 ui,
-                "Open another build of this program in a tab to compare with it.",
+                crate::i18n::tr("Open another build of this program in a tab to compare with it."),
                 None,
             );
             return;
@@ -988,8 +1002,8 @@ impl DiffPane {
         let command = self.picker.apply(&keys, self.peers.len());
         let measure = Measure::new(ui);
         let state_width = measure
-            .caption(ui, "Not opened yet")
-            .max(measure.caption(ui, "State"));
+            .caption(ui, crate::i18n::tr("Not opened yet"))
+            .max(measure.caption(ui, crate::i18n::tr("State")));
         let widest = self
             .peers
             .iter()
@@ -998,8 +1012,14 @@ impl DiffPane {
             .unwrap_or(8);
         let columns = [
             ListColumn::new("Tab", Col::flex(measure.mono(widest), measure.mono(10))),
-            ListColumn::new("Build", Col::fixed(measure.mono(16)).optional(2)),
-            ListColumn::new("State", Col::fixed(state_width).optional(1)),
+            ListColumn::new(
+                crate::i18n::tr("Build"),
+                Col::fixed(measure.mono(16)).optional(2),
+            ),
+            ListColumn::new(
+                crate::i18n::tr("State"),
+                Col::fixed(state_width).optional(1),
+            ),
         ];
         let peers = &self.peers;
         let out = list_table_with(
@@ -1032,11 +1052,11 @@ impl DiffPane {
                     }
                     _ => {
                         let (state, color) = if peer.failed {
-                            ("Failed", DARK.bad)
+                            (crate::i18n::tr("Failed"), DARK.bad)
                         } else if peer.binary_id.is_none() {
-                            ("Not opened yet", DARK.text_muted)
+                            (crate::i18n::tr("Not opened yet"), DARK.text_muted)
                         } else {
-                            ("Open", DARK.text_muted)
+                            (crate::i18n::tr("Open"), DARK.text_muted)
                         };
                         cell(ui, text::caption(state).color(color), None);
                     }
@@ -1061,7 +1081,7 @@ impl DiffPane {
                 .meta
                 .as_ref()
                 .map_or_else(|| DiffMeta::default().provenance(), DiffMeta::provenance);
-            ui.label(text::caption("Inferred").color(DARK.inferred))
+            ui.label(text::caption(crate::i18n::tr("Inferred")).color(DARK.inferred))
                 .on_hover_text(provenance);
             if let Some(meta) = &self.meta
                 && meta.status != Status::Complete
@@ -1075,11 +1095,11 @@ impl DiffPane {
     fn marks_width(&self, ui: &Ui) -> f32 {
         let measure = Measure::new(ui);
         let spacing = ui.spacing().item_spacing.x;
-        let mut width = measure.caption(ui, "Inferred") + spacing;
+        let mut width = measure.caption(ui, crate::i18n::tr("Inferred")) + spacing;
         if let Some(meta) = &self.meta
             && meta.status != Status::Complete
         {
-            let mut badge = text::sentence_case(meta.status.label());
+            let mut badge = text::sentence_case(crate::i18n::tr(meta.status.label()));
             if crate::theme::status_warns(&meta.status) {
                 badge = format!("{} {badge}", text::WARN_GLYPH);
             }
@@ -1095,10 +1115,10 @@ impl DiffPane {
         let mut change = false;
         let mut close = false;
         ui.horizontal(|ui| {
-            widgets::subheader(ui, "Old");
+            widgets::subheader(ui, crate::i18n::tr("Old"));
             widgets::elided(ui, text::code(&old).color(DARK.code_text));
             ui.label(text::caption("→").color(DARK.text_muted));
-            widgets::subheader(ui, "New");
+            widgets::subheader(ui, crate::i18n::tr("New"));
             widgets::elided(ui, text::code(&new).color(DARK.code_text));
         });
         // The provenance marks sit at the right of the actions; a narrow
@@ -1108,11 +1128,17 @@ impl DiffPane {
         let mut marks_fit = true;
         ui.horizontal(|ui| {
             swap = ui
-                .add(widgets::small_action("Swap"))
-                .on_hover_text("Make the old build the new one and the new one the old")
+                .add(widgets::small_action(crate::i18n::tr("Swap")))
+                .on_hover_text(crate::i18n::tr(
+                    "Make the old build the new one and the new one the old",
+                ))
                 .clicked();
-            change = ui.add(widgets::small_action("Compare With…")).clicked();
-            close = ui.add(widgets::small_action("Close Diff")).clicked();
+            change = ui
+                .add(widgets::small_action(crate::i18n::tr("Compare With…")))
+                .clicked();
+            close = ui
+                .add(widgets::small_action(crate::i18n::tr("Close Diff")))
+                .clicked();
             marks_fit = ui.available_width() >= marks_width;
             if marks_fit {
                 self.marks(ui);
@@ -1153,11 +1179,14 @@ impl DiffPane {
                 }
             }
             if let Some(counts) = self.meta.as_ref().and_then(|meta| meta.counts.as_ref()) {
-                ui.label(text::caption(format!(
-                    "{} matched",
-                    text::grouped(counts.matched as u64)
+                ui.label(text::caption(crate::i18n::render(
+                    "{0} matched",
+                    &[("0", format!("{}", text::grouped(counts.matched as u64)))],
                 )))
-                .on_hover_text(format!("Matched: {}", counts.basis_line()));
+                .on_hover_text(crate::i18n::render(
+                    "Matched: {0}",
+                    &[("0", format!("{}", counts.basis_line()))],
+                ));
             }
         });
         if let Some(list) = pick
@@ -1188,8 +1217,7 @@ impl DiffPane {
                 None => format!("Comparing{}", text::ELLIPSIS),
             };
             ui.label(text::caption(line)).on_hover_text(
-                "Function indexes, features and the match are saved as they are made, so another \
-                 comparison of these builds starts from them.",
+                crate::i18n::tr("Function indexes, features and the match are saved as they are made, so another comparison of these builds starts from them."),
             );
         });
         ctx.request_repaint_after(std::time::Duration::from_millis(250));
@@ -1269,7 +1297,9 @@ impl DiffPane {
             })
             .max();
         let digits = list_digits(cx.addr_width, largest);
-        let address_width = measure.mono(digits).max(measure.caption(ui, "Address"));
+        let address_width = measure
+            .mono(digits)
+            .max(measure.caption(ui, crate::i18n::tr("Address")));
         // An ambiguous group's addresses on each side as the cells show
         // them, and each function by address and name for the tooltips.
         let groups: Vec<GroupCells> = rows
@@ -1288,18 +1318,22 @@ impl DiffPane {
         };
         let columns: Vec<ListColumn> = match list {
             DiffList::Changed | DiffList::Identical => vec![
-                ListColumn::new("Old", Col::fixed(address_width)).sortable(),
+                ListColumn::new(crate::i18n::tr("Old"), Col::fixed(address_width)).sortable(),
                 ListColumn::new(
-                    "Old Name",
+                    crate::i18n::tr("Old Name"),
                     Col::flex(
                         measure.mono(widest(0)),
                         measure.mono(widest(0).min(NAME_MIN)),
                     ),
                 )
                 .sortable(),
-                ListColumn::new("New", Col::fixed(address_width).optional(3)).sortable(),
                 ListColumn::new(
-                    "New Name",
+                    crate::i18n::tr("New"),
+                    Col::fixed(address_width).optional(3),
+                )
+                .sortable(),
+                ListColumn::new(
+                    crate::i18n::tr("New Name"),
                     Col::flex(
                         measure.mono(widest(1)),
                         measure.mono(widest(1).min(NAME_MIN)),
@@ -1307,28 +1341,35 @@ impl DiffPane {
                 )
                 .sortable(),
                 ListColumn::new(
-                    "Similarity",
-                    Col::fixed(measure.caption(ui, "Similarity ▲").max(measure.mono(6))),
+                    crate::i18n::tr("Similarity"),
+                    Col::fixed(
+                        measure
+                            .caption(ui, crate::i18n::tr("Similarity ▲"))
+                            .max(measure.mono(6)),
+                    ),
                 )
                 .numeric()
                 .sortable(),
                 ListColumn::new(
-                    "Basis",
-                    Col::fixed(measure.caption(ui, "Import thunk")).optional(2),
+                    crate::i18n::tr("Basis"),
+                    Col::fixed(measure.caption(ui, crate::i18n::tr("Import thunk"))).optional(2),
                 ),
                 ListColumn::new(
-                    "Differs In",
+                    crate::i18n::tr("Differs In"),
                     Col::flex(
-                        measure.caption(ui, "instructions, call targets"),
+                        measure.caption(ui, crate::i18n::tr("instructions, call targets")),
                         measure.caption(ui, "size"),
                     )
                     .optional(1),
                 ),
             ],
             DiffList::Added | DiffList::Removed => vec![
-                ListColumn::new("Address", Col::fixed(address_width)).sortable(),
-                ListColumn::new("Name", Col::flex(measure.mono(widest(0)), measure.mono(10)))
-                    .sortable(),
+                ListColumn::new(crate::i18n::tr("Address"), Col::fixed(address_width)).sortable(),
+                ListColumn::new(
+                    crate::i18n::tr("Name"),
+                    Col::flex(measure.mono(widest(0)), measure.mono(10)),
+                )
+                .sortable(),
             ],
             DiffList::Unmatched => {
                 let widest_addresses = |side: usize| {
@@ -1345,14 +1386,14 @@ impl DiffPane {
                     )
                 };
                 vec![
-                    ListColumn::new("Old", addresses(0)),
+                    ListColumn::new(crate::i18n::tr("Old"), addresses(0)),
                     ListColumn::new(
-                        "Old Name",
+                        crate::i18n::tr("Old Name"),
                         Col::flex(measure.mono(widest(0)), measure.mono(10)),
                     ),
-                    ListColumn::new("New", addresses(1).optional(1)),
+                    ListColumn::new(crate::i18n::tr("New"), addresses(1).optional(1)),
                     ListColumn::new(
-                        "New Name",
+                        crate::i18n::tr("New Name"),
                         Col::flex(measure.mono(widest(1)), measure.mono(10)),
                     ),
                 ]
@@ -1372,7 +1413,7 @@ impl DiffPane {
                 name: names[index][side].clone(),
             })
         };
-        let own_width = measure.caption(ui, "Open New Function") + tokens::S6;
+        let own_width = measure.caption(ui, crate::i18n::tr("Open New Function")) + tokens::S6;
         let mut own: Option<(usize, Own)> = None;
         let mut own_menu = |ui: &mut Ui, index: usize| {
             if let Some(entry) = own_entries(ui, rows.get(index).copied(), list) {
@@ -1571,7 +1612,7 @@ impl DiffPane {
         });
         ui.horizontal(|ui| {
             if ui
-                .add(widgets::small_action("Open Old"))
+                .add(widgets::small_action(crate::i18n::tr("Open Old")))
                 .on_hover_text(format!(
                     "{old_name} at {}",
                     text::addr(pair.row.old.address)
@@ -1581,7 +1622,7 @@ impl DiffPane {
                 open = Some((Which::Old, pair.row.old.address));
             }
             if ui
-                .add(widgets::small_action("Open New"))
+                .add(widgets::small_action(crate::i18n::tr("Open New")))
                 .on_hover_text(format!(
                     "{new_name} at {}",
                     text::addr(pair.row.new.address)
@@ -1592,8 +1633,8 @@ impl DiffPane {
             }
             ui.add_space(tokens::S4);
             for (layout, label) in [
-                (PairLayout::SideBySide, "Side by Side"),
-                (PairLayout::Unified, "Unified"),
+                (PairLayout::SideBySide, crate::i18n::tr("Side by Side")),
+                (PairLayout::Unified, crate::i18n::tr("Unified")),
             ] {
                 if widgets::sub_tab(ui, pair.layout == layout, label).clicked() {
                     pair.layout = layout;
@@ -1623,7 +1664,9 @@ impl DiffPane {
             let mut retry = false;
             ui.horizontal(|ui| {
                 error_line(ui, &message);
-                retry = ui.add(widgets::small_action("Retry")).clicked();
+                retry = ui
+                    .add(widgets::small_action(crate::i18n::tr("Retry")))
+                    .clicked();
             });
             if retry {
                 self.request_pair(ctx, worker, offset);
@@ -1643,7 +1686,9 @@ impl DiffPane {
             } else if detail.lines.equal {
                 widgets::empty_state(
                     ui,
-                    "The two pseudocode texts are the same once addresses are normalized.",
+                    crate::i18n::tr(
+                        "The two pseudocode texts are the same once addresses are normalized.",
+                    ),
                     None,
                 );
             } else {
@@ -1713,20 +1758,20 @@ fn own_entries(ui: &mut Ui, row: Option<&DiffRow>, list: DiffList) -> Option<Own
     };
     match row {
         DiffRow::Pair(_) => {
-            entry(ui, "Show Diff", Own::ShowDiff);
-            entry(ui, "Open Old Function", Own::OpenOld);
-            entry(ui, "Open New Function", Own::OpenNew);
+            entry(ui, crate::i18n::tr("Show Diff"), Own::ShowDiff);
+            entry(ui, crate::i18n::tr("Open Old Function"), Own::OpenOld);
+            entry(ui, crate::i18n::tr("Open New Function"), Own::OpenNew);
         }
         DiffRow::Function(_) => match list.side() {
-            Some(Which::Old) => entry(ui, "Open Old Function", Own::OpenOld),
-            _ => entry(ui, "Open New Function", Own::OpenNew),
+            Some(Which::Old) => entry(ui, crate::i18n::tr("Open Old Function"), Own::OpenOld),
+            _ => entry(ui, crate::i18n::tr("Open New Function"), Own::OpenNew),
         },
         DiffRow::Group(group) => {
             if !group.old.is_empty() {
-                entry(ui, "Open Old Function", Own::OpenOld);
+                entry(ui, crate::i18n::tr("Open Old Function"), Own::OpenOld);
             }
             if !group.new.is_empty() {
-                entry(ui, "Open New Function", Own::OpenNew);
+                entry(ui, crate::i18n::tr("Open New Function"), Own::OpenNew);
             }
         }
     }
@@ -1772,7 +1817,9 @@ impl GroupCells {
             if !tip.is_empty() {
                 tip.push('\n');
             }
-            tip.push_str("Several equally good candidates: never paired");
+            tip.push_str(crate::i18n::tr(
+                "Several equally good candidates: never paired",
+            ));
             (addresses, tip)
         };
         let (old_addresses, old_tip) = side(Which::Old);
@@ -1800,10 +1847,10 @@ fn draw_cell(ui: &mut Ui, row: &DiffRow, cells: &Cells<'_>, column: usize) {
             tip.push_str(&format!("\nEngine name {engine}"));
         }
         if function.name_inferred {
-            tip.push_str("\nThe name is inferred");
+            tip.push_str(crate::i18n::tr("\nThe name is inferred"));
         }
         if function.import_thunk {
-            tip.push_str("\nAn import thunk");
+            tip.push_str(crate::i18n::tr("\nAn import thunk"));
         }
         cell(ui, text::code(shown).color(DARK.code_text), Some(&tip));
     };

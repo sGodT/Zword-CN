@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! Data flow: where a value comes from, where it goes, and what the
 //! callers pass, as a table (Kind, Site, Function, Value) in the
 //! References view, from the engine's `value_origin`, `value_uses` and
@@ -63,23 +64,25 @@ impl FlowRequest {
     /// The header's verb.
     fn verb(&self) -> String {
         match &self.question {
-            FlowQuestion::Origin { .. } => "Origin of".into(),
-            FlowQuestion::Uses { .. } => "Uses of".into(),
+            FlowQuestion::Origin { .. } => crate::i18n::tr("Origin of").into(),
+            FlowQuestion::Uses { .. } => crate::i18n::tr("Uses of").into(),
             FlowQuestion::Callers { arg, .. } if self.leading.is_empty() => {
                 format!("Argument {arg} passed for")
             }
-            FlowQuestion::Callers { .. } => "Origin of".into(),
+            FlowQuestion::Callers { .. } => crate::i18n::tr("Origin of").into(),
         }
     }
 
     /// What an empty answer says.
     fn empty_line(&self) -> &'static str {
         match &self.question {
-            FlowQuestion::Origin { .. } => "No source in the available analysis.",
-            FlowQuestion::Uses { .. } => "No use in the available analysis of this function.",
-            FlowQuestion::Callers { .. } => {
-                "No matching direct call in the available analysis. Calls through registers and tables are not listed."
+            FlowQuestion::Origin { .. } => crate::i18n::tr("No source in the available analysis."),
+            FlowQuestion::Uses { .. } => {
+                crate::i18n::tr("No use in the available analysis of this function.")
             }
+            FlowQuestion::Callers { .. } => crate::i18n::tr(
+                "No matching direct call in the available analysis. Calls through registers and tables are not listed.",
+            ),
         }
     }
 }
@@ -353,7 +356,11 @@ impl Flow {
     ) -> Option<Action> {
         self.follow(binary);
         if binary.is_none() {
-            widgets::empty_state(ui, "Open a binary to trace its values.", None);
+            widgets::empty_state(
+                ui,
+                crate::i18n::tr("Open a binary to trace its values."),
+                None,
+            );
             return None;
         }
         let ctx = ui.ctx().clone();
@@ -361,7 +368,9 @@ impl Flow {
         let Some(request) = self.request.clone() else {
             widgets::empty_state(
                 ui,
-                "Right-click a variable or parameter in the pseudocode, then pick Where Does This Come From or Where Does It Go.",
+                crate::i18n::tr(
+                    "Right-click a variable or parameter in the pseudocode, then pick Where Does This Come From or Where Does It Go.",
+                ),
                 None,
             );
             return None;
@@ -378,7 +387,9 @@ impl Flow {
                 let mut retry = false;
                 ui.horizontal(|ui| {
                     error_line(ui, &message);
-                    retry = ui.add(widgets::small_action("Retry")).clicked();
+                    retry = ui
+                        .add(widgets::small_action(crate::i18n::tr("Retry")))
+                        .clicked();
                 });
                 if retry {
                     self.parts[part].error = None;
@@ -406,8 +417,8 @@ impl Flow {
         ui.horizontal(|ui| {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 *clear = ui
-                    .add(widgets::small_action("Clear"))
-                    .on_hover_text("Clear the question and its highlights")
+                    .add(widgets::small_action(crate::i18n::tr("Clear")))
+                    .on_hover_text(crate::i18n::tr("Clear the question and its highlights"))
                     .clicked();
                 if self.pending.is_some() {
                     ui.spinner();
@@ -484,23 +495,27 @@ impl Flow {
             .min(40);
         let columns = [
             ListColumn::new(
-                "Kind",
+                crate::i18n::tr("Kind"),
                 Col::fixed(
                     measure
                         .caption_widest(ui, kinds.iter().map(String::as_str))
-                        .max(measure.caption(ui, "Kind")),
+                        .max(measure.caption(ui, crate::i18n::tr("Kind"))),
                 ),
             ),
             ListColumn::new(
-                "Site",
-                Col::fixed(measure.mono(digits).max(measure.caption(ui, "Site"))),
+                crate::i18n::tr("Site"),
+                Col::fixed(
+                    measure
+                        .mono(digits)
+                        .max(measure.caption(ui, crate::i18n::tr("Site"))),
+                ),
             ),
             ListColumn::new(
-                "Function",
+                crate::i18n::tr("Function"),
                 Col::flex(measure.mono(widest_function), measure.mono(10)),
             ),
             ListColumn::new(
-                "Value",
+                crate::i18n::tr("Value"),
                 Col::flex(measure.mono(widest_value.max(5)), measure.mono(8)).optional(1),
             ),
         ];

@@ -1,3 +1,4 @@
+// Modified for Zword-CN community edition.
 //! Windows preview packaging. This example runs only when explicitly requested.
 //! See NOTICES.md for the command and scope. Never reads the engine's Cargo graph.
 
@@ -189,7 +190,12 @@ fn fonts(gui: &Path, fallback: &Path, dest: &Path, exe: &[u8]) -> Result<()> {
     for (dir, files) in [
         (
             bundled.as_path(),
-            &["README", "Inter-OFL.txt", "JetBrainsMono-OFL.txt"][..],
+            &[
+                "README",
+                "NotoSC-OFL.txt",
+                "Inter-OFL.txt",
+                "JetBrainsMono-OFL.txt",
+            ][..],
         ),
         (
             fallback,
@@ -209,6 +215,7 @@ fn fonts(gui: &Path, fallback: &Path, dest: &Path, exe: &[u8]) -> Result<()> {
     }
     let mut report = String::from("file\tembedded\tsha256\tnotice\n");
     for (file, notice, required) in [
+        ("HanUICN-Regular.ttf", "NotoSC-OFL.txt", true),
         ("Inter-Regular.ttf", "Inter-OFL.txt", true),
         ("Inter-SemiBold.ttf", "Inter-OFL.txt", true),
         ("JetBrainsMonoNL-Regular.ttf", "JetBrainsMono-OFL.txt", true),
@@ -274,10 +281,21 @@ fn package(dest: &Path) -> Result<()> {
     if packages.len() != ids.len() {
         return Err("Build and metadata disagree on dependency identities.".into());
     }
-    let bytes = fs::read(exe)?;
+    // GNU import library symbols can include the build directory, even with
+    // rustc path remapping enabled. Keep the original Cargo artifact intact.
+    verify_release::check(&fs::read(&exe)?)?;
+    let packaged = dest.join("zword-gui.exe");
+    let status = Command::new("strip.exe")
+        .args(["--strip-all", "-o"])
+        .arg(&packaged)
+        .arg(&exe)
+        .status()?;
+    if !status.success() {
+        return Err("Failed to remove the Windows GNU symbol table.".into());
+    }
+    let bytes = fs::read(packaged)?;
     verify_release::check(&bytes)?;
     let digest = format!("{:x}", Sha256::digest(&bytes));
-    fs::write(dest.join("zword-gui.exe"), &bytes)?;
     fs::copy(gui.join("NOTICES.md"), dest.join("NOTICES.md"))?;
     fs::copy(gui.join("../LICENSE"), dest.join("LICENSE"))?;
     let sysroot = run("rustc", &["--print", "sysroot"])?;

@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! Command dispatch: the menu state, this frame's commands from the menus
 //! and keyboard, and running them (tab commands go to the active tab).
 
@@ -32,9 +33,13 @@ impl ZwordApp {
                 .map(|entry| {
                     let own = self.own_tab(&entry.session_id);
                     let label = match own {
-                        Some(tab) => {
-                            format!("{} (this window: {})", session_label(entry), tab.label())
-                        }
+                        Some(tab) => crate::i18n::render(
+                            "{0} (this window: {1})",
+                            &[
+                                ("0", format!("{}", session_label(entry))),
+                                ("1", format!("{}", tab.label())),
+                            ],
+                        ),
                         None => session_label(entry),
                     };
                     (menu::session_key(&entry.session_id), label)

@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN community edition.
 //! The classic look as the views used it before `crate::theme`: a thin
 //! shim that re-exports the theme's tokens and helpers under their old
 //! names. New code uses `crate::theme` directly; callers move over as their
@@ -137,7 +138,7 @@ pub fn badge_label(prefix: &str, status: &Status) -> egui::Label {
 
 /// "Partial", "▲ Analysis: Partial".
 pub fn badge_text(prefix: &str, status: &Status) -> String {
-    let label = text::sentence_case(status.label());
+    let label = text::sentence_case(crate::i18n::tr(status.label()));
     let text = if prefix.is_empty() {
         label
     } else {

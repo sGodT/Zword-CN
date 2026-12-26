@@ -1,3 +1,4 @@
+# Modified for Zword-CN: read the Windows UI locale.
 [package]
 name = "zword-gui"
 version = "0.2.5"
@@ -75,6 +76,7 @@ raw-window-handle = "0.6"
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
+    "Win32_Globalization",
     "Win32_Security",
     "Win32_Security_Authorization",
     "Win32_Storage_FileSystem",

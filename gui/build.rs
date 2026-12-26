@@ -1,9 +1,10 @@
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
-    println!("cargo:rerun-if-changed=assets/zword.ico");
+    println!("cargo:rerun-if-changed=assets/zword-cn.ico");
     println!("cargo:rerun-if-env-changed=RC");
     println!("cargo:rerun-if-env-changed=WINDRES");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
@@ -29,7 +30,7 @@ fn compile_icon(msvc: bool) -> Result<PathBuf, String> {
             .ok_or_else(|| format!("missing {name}"))
     };
     let out = env_path("OUT_DIR")?;
-    let icon = env_path("CARGO_MANIFEST_DIR")?.join("assets/zword.ico");
+    let icon = env_path("CARGO_MANIFEST_DIR")?.join("assets/zword-cn.ico");
     // Running the compiler in OUT_DIR gives the resource script a relative icon path.
     std::fs::copy(&icon, out.join("zword.ico"))
         .map_err(|error| format!("copying {}: {error}", icon.display()))?;
@@ -45,7 +46,7 @@ fn compile_icon(msvc: bool) -> Result<PathBuf, String> {
         r#"1 ICON "zword.ico"
 1 VERSIONINFO
  FILEVERSION {numeric}
- PRODUCTVERSION {numeric}
+ PRODUCTVERSION 0,1,0,0
  FILEOS 0x40004
  FILETYPE 0x1
 BEGIN
@@ -53,11 +54,11 @@ BEGIN
  BEGIN
   BLOCK "040904B0"
   BEGIN
-   VALUE "FileDescription", "Zword desktop preview\0"
+   VALUE "FileDescription", "Zword-CN Community Edition\0"
    VALUE "FileVersion", "{version}\0"
    VALUE "OriginalFilename", "zword-gui.exe\0"
-   VALUE "ProductName", "Zword {version} preview\0"
-   VALUE "ProductVersion", "{version}\0"
+   VALUE "ProductName", "Zword-CN 0.1.0 (Zword {version})\0"
+   VALUE "ProductVersion", "0.1.0\0"
   END
  END
  BLOCK "VarFileInfo"

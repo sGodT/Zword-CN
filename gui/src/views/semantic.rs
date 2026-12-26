@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! The engine's pinned IR, SSA and HIR documents as listings.
 //!
 //! - IR: one row per effect, under a label row for each block, with a
@@ -50,7 +51,7 @@ pub fn show_with(ui: &mut Ui, document: &SemanticDocument, selected: Option<u64>
             return false;
         }
         ui.add(widgets::small_action(RAW_LABEL).selected(raw))
-            .on_hover_text("Show the saved JSON")
+            .on_hover_text(crate::i18n::tr("Show the saved JSON"))
             .clicked()
     });
     // Provenance and status under the header, so a narrow pane never
@@ -94,17 +95,21 @@ pub fn show_with(ui: &mut Ui, document: &SemanticDocument, selected: Option<u64>
         ui.label(text::caption(note));
     }
     if document.display_truncated {
-        ui.label(warn_caption("Showing a bounded preview of the saved JSON."));
+        ui.label(warn_caption(crate::i18n::tr(
+            "Showing a bounded preview of the saved JSON.",
+        )));
     } else if listing.is_none() && !document.lines.is_empty() && !raw {
-        ui.label(text::caption(
+        ui.label(text::caption(crate::i18n::tr(
             "No listing for this document; showing its JSON.",
-        ));
+        )));
     }
 
     match content {
         Content::Empty => {
             if document.message.is_none() {
-                ui.label(text::caption("The document has no lines to display."));
+                ui.label(text::caption(crate::i18n::tr(
+                    "The document has no lines to display.",
+                )));
             }
             None
         }
@@ -163,7 +168,7 @@ fn content<'a>(
 }
 
 fn badge_text(status: &Status) -> String {
-    let label = text::sentence_case(status.label());
+    let label = text::sentence_case(crate::i18n::tr(status.label()));
     if theme::status_warns(status) {
         format!("{} {label}", text::WARN_GLYPH)
     } else {
@@ -990,7 +995,7 @@ fn ir_listing(document: &Value, blocks: &[Value]) -> Listing {
                 .collect();
             if lines.is_empty() {
                 let mut line = Line::default();
-                line.push("no effects", Tone::Muted);
+                line.push(crate::i18n::tr("no effects"), Tone::Muted);
                 lines.push(line);
             }
             if status != "exact"
@@ -1145,7 +1150,7 @@ fn ssa_listing(document: &Value, blocks: &[Value]) -> Listing {
             }
             if lines.is_empty() {
                 let mut line = Line::default();
-                line.push("no effects", Tone::Muted);
+                line.push(crate::i18n::tr("no effects"), Tone::Muted);
                 lines.push(line);
             }
             for (index, line) in lines.into_iter().enumerate() {
@@ -1165,7 +1170,8 @@ fn ssa_listing(document: &Value, blocks: &[Value]) -> Listing {
         rows,
         meta,
         note: Some(
-            "Statements name the IR effect they bind; open IR for the operations.".to_owned(),
+            crate::i18n::tr("Statements name the IR effect they bind; open IR for the operations.")
+                .to_owned(),
         ),
         addr_width: 0,
     }
@@ -1183,10 +1189,10 @@ fn fate(code: u64) -> (&'static str, Tone) {
         3 => ("unreachable", Tone::Muted),
         4 => ("dead", Tone::Muted),
         5 => ("forwarded", Tone::Muted),
-        6 => ("never executed", Tone::Muted),
+        6 => (crate::i18n::tr("never executed"), Tone::Muted),
         7 => ("unobserved", Tone::Muted),
         8 => ("structured", Tone::Muted),
-        9 => ("output limit", Tone::Warn),
+        9 => (crate::i18n::tr("output limit"), Tone::Warn),
         _ => ("unknown fate", Tone::Warn),
     }
 }
@@ -1233,7 +1239,7 @@ fn provenance_listing(document: &Value, instructions: &[Value]) -> Listing {
     let mut rows = Vec::new();
     let summary = &document["summary"];
     if summary.is_object() {
-        section(&mut rows, "Summary");
+        section(&mut rows, crate::i18n::tr("Summary"));
         let mut line = Line::default();
         if let Some(convention) = summary["convention"].as_str() {
             line.keyword(convention).plain(" ");
@@ -1265,7 +1271,7 @@ fn provenance_listing(document: &Value, instructions: &[Value]) -> Listing {
         .as_array()
         .map(Vec::as_slice)
         .unwrap_or_default();
-    section(&mut rows, "Instructions");
+    section(&mut rows, crate::i18n::tr("Instructions"));
     let mut lowered = 0usize;
     // Calls line up after the longest fate this document uses.
     let pad = instructions
@@ -1311,7 +1317,7 @@ fn provenance_listing(document: &Value, instructions: &[Value]) -> Listing {
         .map(Vec::as_slice)
         .unwrap_or_default();
     if !assumptions.is_empty() {
-        section(&mut rows, "Assumptions");
+        section(&mut rows, crate::i18n::tr("Assumptions"));
         for assumption in assumptions {
             let mut line = Line::default();
             if let Some(id) = assumption["id"].as_u64() {
@@ -1334,7 +1340,7 @@ fn provenance_listing(document: &Value, instructions: &[Value]) -> Listing {
         .map(Vec::as_slice)
         .unwrap_or_default();
     if !issues.is_empty() {
-        section(&mut rows, "Issues");
+        section(&mut rows, crate::i18n::tr("Issues"));
         for issue in issues {
             let mut line = Line::default();
             line.push(&format!("{} ", text::WARN_GLYPH), Tone::Warn);
@@ -1344,7 +1350,7 @@ fn provenance_listing(document: &Value, instructions: &[Value]) -> Listing {
     }
     let counts = &document["counts"];
     let count = |key: &str| counts[key].as_u64().unwrap_or(0) as usize;
-    section(&mut rows, "Counts");
+    section(&mut rows, crate::i18n::tr("Counts"));
     let mut line = Line::default();
     line.push(
         &[

@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! Go to: an address expression (`0x1000`, `strcoll`, `sub_1000007f4+0x10`,
 //! `off 0x4f0`) and the image's segments it is checked against.
 
@@ -69,7 +70,11 @@ fn file_offset(input: &str) -> Option<Result<u64, String>> {
     }
     let digits = rest.trim_start_matches(|c: char| c.is_whitespace() || c == ':');
     let digits = digits.strip_prefix("0x").unwrap_or(digits);
-    Some(hex_number(digits).ok_or_else(|| "Enter a hexadecimal file offset after off.".to_owned()))
+    Some(
+        hex_number(digits).ok_or_else(|| {
+            crate::i18n::tr("Enter a hexadecimal file offset after off.").to_owned()
+        }),
+    )
 }
 
 fn hex_number(digits: &str) -> Option<u64> {

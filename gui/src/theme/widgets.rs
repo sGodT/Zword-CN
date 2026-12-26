@@ -1,3 +1,4 @@
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! The widget kit: the only place chrome is built.
 //!
 //! - Headers: [`pane_header`], [`pane_header_with`], [`subheader`], [`rule`].
@@ -295,7 +296,7 @@ pub fn tab_row<T: Copy + PartialEq>(
         );
         let response = ui
             .interact(rect, base.with("more"), Sense::click())
-            .on_hover_text("More views");
+            .on_hover_text(crate::i18n::tr("More views"));
         let look = TabLook {
             selected: overflowed_active.is_some(),
             hovered: response.hovered(),
@@ -311,7 +312,7 @@ pub fn tab_row<T: Copy + PartialEq>(
             variant.text_color(look),
             pad.min(6.0),
         );
-        report_tab(ui, &response, "More views", look.selected);
+        report_tab(ui, &response, crate::i18n::tr("More views"), look.selected);
         egui::Popup::menu(&response).show(|ui| {
             for (index, (tab, label)) in tabs.iter().enumerate().skip(shown) {
                 let selected = Some(index) == active_index;
@@ -955,8 +956,11 @@ pub fn dialog_header(ui: &mut Ui, title: &str) -> bool {
             painter.line_segment([center - Vec2::splat(r), center + Vec2::splat(r)], stroke);
             painter.line_segment([center + vec2(-r, r), center + vec2(r, -r)], stroke);
             focus_ring(ui, &response);
-            response.widget_info(|| WidgetInfo::labeled(Role::Button, true, "Close"));
-            close = response.on_hover_text("Close (Esc)").clicked();
+            response
+                .widget_info(|| WidgetInfo::labeled(Role::Button, true, crate::i18n::tr("Close")));
+            close = response
+                .on_hover_text(crate::i18n::tr("Close (Esc)"))
+                .clicked();
         });
     });
     rule(ui);

@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! Binary overview: entry point, segments, imports and exports.
 //!
 //! Everything here is observed metadata read from the file's own tables:
@@ -314,7 +315,7 @@ impl SymbolRow {
             }
         }
         if !self.sources.is_empty() {
-            lines.push("Read from:".into());
+            lines.push(crate::i18n::tr("Read from:").into());
             lines.extend(self.sources.iter().map(|source| format!("  {source}")));
         }
         if !self.issues.is_empty() {
@@ -336,7 +337,7 @@ fn count(n: usize, noun: &str) -> String {
 pub fn flag_label(flag: &str) -> &str {
     match flag {
         "weak_import" => "weak",
-        "weak_definition" => "weak def",
+        "weak_definition" => crate::i18n::tr("weak def"),
         "reexport" => "re-export",
         "stub_and_resolver" => "resolver",
         "thread_local" => "thread-local",
@@ -369,7 +370,7 @@ fn source_line(source: &Value) -> String {
         text.push_str(&format!(", flags 0x{flags:x}"));
     }
     if source["weak"].as_bool() == Some(true) {
-        text.push_str(", weak");
+        text.push_str(crate::i18n::tr(", weak"));
     }
     text::display_label(&text)
 }
@@ -902,7 +903,11 @@ impl Overview {
         binary: Option<(u64, &str)>,
     ) -> Option<Action> {
         let Some((generation, binary_id)) = binary else {
-            widgets::empty_state(ui, "Open a binary to see its overview.", None);
+            widgets::empty_state(
+                ui,
+                crate::i18n::tr("Open a binary to see its overview."),
+                None,
+            );
             return None;
         };
         self.select_binary(generation, binary_id);
@@ -927,16 +932,16 @@ impl Overview {
 
         ui.horizontal(|ui| {
             for (tab, label) in [
-                (Tab::Summary, "Image"),
-                (Tab::Imports, "Imports"),
-                (Tab::Exports, "Exports"),
+                (Tab::Summary, crate::i18n::tr("Image")),
+                (Tab::Imports, crate::i18n::tr("Imports")),
+                (Tab::Exports, crate::i18n::tr("Exports")),
             ] {
                 if widgets::sub_tab(ui, self.tab == tab, label).clicked() {
                     self.tab = tab;
                 }
             }
-            ui.label(text::caption("Observed").color(DARK.observed))
-                .on_hover_text("Read from the file's own tables");
+            ui.label(text::caption(crate::i18n::tr("Observed")).color(DARK.observed))
+                .on_hover_text(crate::i18n::tr("Read from the file's own tables"));
         });
         let summary = match &self.summary {
             None => {
@@ -945,7 +950,10 @@ impl Overview {
             }
             Some(Err(error)) => {
                 error_line(ui, error);
-                if ui.add(widgets::small_action("Retry")).clicked() {
+                if ui
+                    .add(widgets::small_action(crate::i18n::tr("Retry")))
+                    .clicked()
+                {
                     self.summary = None;
                 }
                 return None;
@@ -999,7 +1007,7 @@ pub(crate) fn error_line(ui: &mut Ui, raw: &str) -> egui::Response {
 /// A status word in sentence case ("Partial"), ▲ when it warns, with an
 /// optional tooltip.
 pub(crate) fn status_badge(ui: &mut Ui, status: &Status, tooltip: &str) -> egui::Response {
-    let mut label = text::sentence_case(status.label());
+    let mut label = text::sentence_case(crate::i18n::tr(status.label()));
     if theme::status_warns(status) {
         label = format!("{} {label}", text::WARN_GLYPH);
     }
@@ -1045,12 +1053,12 @@ fn summary_view(ui: &mut Ui, summary: &Summary) -> Option<Action> {
         .spacing([tokens::S5, tokens::S1])
         .min_row_height(tokens::ROW)
         .show(ui, |ui| {
-            ui.label(text::ui("Entry point"));
+            ui.label(text::ui(crate::i18n::tr("Entry point")));
             match summary.entry {
                 Some(entry) => {
                     if ui
                         .link(text::code(text::addr(entry)))
-                        .on_hover_text("Open the function at the entry point")
+                        .on_hover_text(crate::i18n::tr("Open the function at the entry point"))
                         .clicked()
                     {
                         action = Some(Action::GoTo {
@@ -1060,14 +1068,16 @@ fn summary_view(ui: &mut Ui, summary: &Summary) -> Option<Action> {
                     }
                 }
                 None => {
-                    ui.label(text::caption("None recorded"));
+                    ui.label(text::caption(crate::i18n::tr("None recorded")));
                 }
             }
             ui.end_row();
             if let Some(base) = summary.image_base {
-                ui.label(text::ui("Image base"));
+                ui.label(text::ui(crate::i18n::tr("Image base")));
                 ui.label(text::code(text::addr(base)).color(DARK.observed))
-                    .on_hover_text("The preferred load address the file declares");
+                    .on_hover_text(crate::i18n::tr(
+                        "The preferred load address the file declares",
+                    ));
                 ui.end_row();
             }
         });
@@ -1131,7 +1141,7 @@ fn segments_view(ui: &mut Ui, summary: &Summary, digits: usize) -> Option<Action
     let mut action = None;
     group_heading(
         ui,
-        "Segments",
+        crate::i18n::tr("Segments"),
         summary.segments.len(),
         summary.segments_total,
     );
@@ -1205,8 +1215,9 @@ fn segments_view(ui: &mut Ui, summary: &Summary, digits: usize) -> Option<Action
                             cell(
                                 ui,
                                 address_text(address, digits),
-                                open.is_some()
-                                    .then_some("Show the first bytes of this segment"),
+                                open.is_some().then_some(crate::i18n::tr(
+                                    "Show the first bytes of this segment",
+                                )),
                             );
                         }
                     }
@@ -1214,10 +1225,12 @@ fn segments_view(ui: &mut Ui, summary: &Summary, digits: usize) -> Option<Action
                         right_cell(
                             ui,
                             text::code(size_text(segment.memory_size)),
-                            Some(&format!(
-                                "{} bytes in memory, {} in the file",
-                                text::grouped(segment.memory_size),
-                                text::grouped(segment.file_size)
+                            Some(&crate::i18n::render(
+                                "{0} bytes in memory, {1} in the file",
+                                &[
+                                    ("0", format!("{}", text::grouped(segment.memory_size))),
+                                    ("1", format!("{}", text::grouped(segment.file_size))),
+                                ],
                             )),
                         );
                     }
@@ -1311,24 +1324,24 @@ pub fn fit_sections(
 /// file has it is on hover.
 pub fn section_kind_label(kind: &str) -> &str {
     match kind {
-        "cstring_literals" => "C strings",
+        "cstring_literals" => crate::i18n::tr("C strings"),
         "symbol_stubs" => "stubs",
-        "non_lazy_symbol_pointers" => "non-lazy ptrs",
-        "lazy_symbol_pointers" => "lazy ptrs",
-        "lazy_dylib_symbol_pointers" => "lazy dylib ptrs",
-        "literal_pointers" => "literal ptrs",
-        "mod_init_func_pointers" => "init funcs",
-        "mod_term_func_pointers" => "term funcs",
-        "init_func_offsets" => "init offsets",
-        "4byte_literals" => "4-byte literals",
-        "8byte_literals" => "8-byte literals",
-        "16byte_literals" => "16-byte literals",
-        "gb_zerofill" => "GB zerofill",
-        "thread_local_regular" => "TLS data",
-        "thread_local_zerofill" => "TLS zerofill",
-        "thread_local_variables" => "TLS vars",
-        "thread_local_variable_pointers" => "TLS var ptrs",
-        "thread_local_init_function_pointers" => "TLS init funcs",
+        "non_lazy_symbol_pointers" => crate::i18n::tr("non-lazy ptrs"),
+        "lazy_symbol_pointers" => crate::i18n::tr("lazy ptrs"),
+        "lazy_dylib_symbol_pointers" => crate::i18n::tr("lazy dylib ptrs"),
+        "literal_pointers" => crate::i18n::tr("literal ptrs"),
+        "mod_init_func_pointers" => crate::i18n::tr("init funcs"),
+        "mod_term_func_pointers" => crate::i18n::tr("term funcs"),
+        "init_func_offsets" => crate::i18n::tr("init offsets"),
+        "4byte_literals" => crate::i18n::tr("4-byte literals"),
+        "8byte_literals" => crate::i18n::tr("8-byte literals"),
+        "16byte_literals" => crate::i18n::tr("16-byte literals"),
+        "gb_zerofill" => crate::i18n::tr("GB zerofill"),
+        "thread_local_regular" => crate::i18n::tr("TLS data"),
+        "thread_local_zerofill" => crate::i18n::tr("TLS zerofill"),
+        "thread_local_variables" => crate::i18n::tr("TLS vars"),
+        "thread_local_variable_pointers" => crate::i18n::tr("TLS var ptrs"),
+        "thread_local_init_function_pointers" => crate::i18n::tr("TLS init funcs"),
         other => other,
     }
 }
@@ -1337,7 +1350,7 @@ fn sections_view(ui: &mut Ui, summary: &Summary, digits: usize) -> Option<Action
     let mut action = None;
     group_heading(
         ui,
-        "Sections",
+        crate::i18n::tr("Sections"),
         summary.sections.len(),
         summary.sections_total,
     );
@@ -1431,9 +1444,9 @@ fn sections_view(ui: &mut Ui, summary: &Summary, digits: usize) -> Option<Action
                     1 => {
                         if let Some(address) = section.address {
                             let hover = open.is_some().then_some(if section.instructions {
-                                "Open the code at the start of this section"
+                                crate::i18n::tr("Open the code at the start of this section")
                             } else {
-                                "Show the first bytes of this section"
+                                crate::i18n::tr("Show the first bytes of this section")
                             });
                             cell(ui, address_text(address, digits), hover);
                         }
@@ -1442,7 +1455,10 @@ fn sections_view(ui: &mut Ui, summary: &Summary, digits: usize) -> Option<Action
                         right_cell(
                             ui,
                             text::code(size_text(section.size)),
-                            Some(&format!("{} bytes", text::grouped(section.size))),
+                            Some(&crate::i18n::render(
+                                "{0} bytes",
+                                &[("0", format!("{}", text::grouped(section.size)))],
+                            )),
                         );
                     }
                     3 => {
@@ -1500,15 +1516,15 @@ fn symbol_view(
         let edit = ui.add(
             egui::TextEdit::singleline(&mut list.query)
                 .hint_text(if source == SymbolSource::Pe {
-                    "Filter loaded rows"
+                    crate::i18n::tr("Filter loaded rows")
                 } else {
-                    "Filter by name"
+                    crate::i18n::tr("Filter by name")
                 })
                 .font(egui::TextStyle::Monospace)
                 .desired_width((ui.available_width() - 70.0).max(90.0)),
         );
         if source == SymbolSource::SymbolTable
-            && (ui.add(widgets::action("Search")).clicked()
+            && (ui.add(widgets::action(crate::i18n::tr("Search"))).clicked()
                 || edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)))
         {
             search = true;
@@ -1555,13 +1571,17 @@ fn symbol_view(
             };
             let mut count = text::counted(rows.len(), one, many);
             if list.next.is_some() {
-                count.push_str(", more to load");
+                count.push_str(crate::i18n::tr(", more to load"));
             }
             ui.label(text::caption(count));
         }
         if list.remote.pending() {
             ui.spinner();
-        } else if list.error.is_some() && ui.add(widgets::small_action("Retry")).clicked() {
+        } else if list.error.is_some()
+            && ui
+                .add(widgets::small_action(crate::i18n::tr("Retry")))
+                .clicked()
+        {
             retry = Some(list.rows.len().min(list.next.unwrap_or(0)));
         }
     });
@@ -1574,7 +1594,7 @@ fn symbol_view(
     if !list.tables.is_empty() || !list.not_read.is_empty() {
         ui.horizontal_wrapped(|ui| {
             if !list.tables.is_empty() {
-                ui.label(text::caption("Tables"));
+                ui.label(text::caption(crate::i18n::tr("Tables")));
             }
             for table in &list.tables {
                 let mut hover = format!("{}: {}", table.table, table.state);
@@ -1628,7 +1648,7 @@ fn symbol_view(
 /// The collapsed "not read" line: `3 tables not read`.
 pub fn not_read_label(count: usize) -> String {
     if count == 1 {
-        "1 table not read".into()
+        crate::i18n::tr("1 table not read").into()
     } else {
         format!("{count} tables not read")
     }
@@ -1637,12 +1657,14 @@ pub fn not_read_label(count: usize) -> String {
 /// The hover text that lists what the collapsed line stands for.
 pub fn not_read_hover(applies: &[String], elsewhere: &[String]) -> String {
     let mut lines = vec![
-        "This engine does not read these name sources, so names from them are missing here:"
-            .to_owned(),
+        crate::i18n::tr(
+            "This engine does not read these name sources, so names from them are missing here:",
+        )
+        .to_owned(),
     ];
     lines.extend(applies.iter().map(|source| format!("  {source}")));
     if !elsewhere.is_empty() {
-        lines.push("Also not read, but this image does not use them:".into());
+        lines.push(crate::i18n::tr("Also not read, but this image does not use them:").into());
         lines.extend(elsewhere.iter().map(|source| format!("  {source}")));
     }
     lines.join("\n")
@@ -1815,7 +1837,7 @@ fn address_column(ui: &mut Ui, row: &SymbolRow, exports: bool, digits: usize) {
                         .unwrap_or_default()
                 ),
                 (None, Some(detail), false) => format!("Open the {detail}"),
-                _ => "Open this address".to_owned(),
+                _ => crate::i18n::tr("Open this address").to_owned(),
             };
             cell(ui, address_text(address, digits), Some(&hover));
         }
@@ -1880,7 +1902,7 @@ fn name_column(
         ]);
         if ui
             .add(egui::Label::new(job).sense(egui::Sense::click()))
-            .on_hover_text("Open the resolver function")
+            .on_hover_text(crate::i18n::tr("Open the resolver function"))
             .on_hover_cursor(egui::CursorIcon::PointingHand)
             .clicked()
         {

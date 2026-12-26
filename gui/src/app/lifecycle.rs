@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! Starting and stopping: launch and restore of the saved tabs, polling
 //! every tab each frame, saving state and shutting down.
 
@@ -347,7 +348,7 @@ impl ZwordApp {
                 .data_mut(|data| data.insert_temp(waiting, target.clone()));
             widgets::flash(
                 &self.ctx,
-                "Write in progress. You can interrupt it after five seconds.",
+                crate::i18n::tr("Write in progress. You can interrupt it after five seconds."),
             );
             self.ctx.request_repaint_after(Duration::from_millis(100));
             return false;
@@ -471,33 +472,37 @@ impl ZwordApp {
         let pending = interrupt && self.pending_for_close(&target);
         let modal = egui::Modal::new(close_prompt_id()).show(ctx, |ui| {
             let title = match (pending, restarting, dirty.as_slice()) {
-                (true, true, _) => "Restart the engine during a save?".to_owned(),
-                (true, false, _) => "Close during a save?".to_owned(),
-                (false, true, _) => "Discard changes and restart the engine?".to_owned(),
+                (true, true, _) => crate::i18n::tr("Restart the engine during a save?").to_owned(),
+                (true, false, _) => crate::i18n::tr("Close during a save?").to_owned(),
+                (false, true, _) => {
+                    crate::i18n::tr("Discard changes and restart the engine?").to_owned()
+                }
                 (_, _, [index]) => format!("Discard changes to {}?", self.tab_label(*index)),
                 _ => format!("Discard changes in {} tabs?", dirty.len()),
             };
             widgets::confirmation(ui, &title);
             if pending {
-                ui.label(
+                ui.label(crate::i18n::tr(
                     "The engine has not confirmed the save. It may already have applied the edit.",
-                );
-                ui.label("Unsaved drafts in the affected tabs will be lost.");
+                ));
+                ui.label(crate::i18n::tr(
+                    "Unsaved drafts in the affected tabs will be lost.",
+                ));
             }
             ui.horizontal(|ui| {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     keep = ui
                         .add(widgets::primary(if pending {
-                            "Keep waiting"
+                            crate::i18n::tr("Keep waiting")
                         } else {
-                            "Keep Editing"
+                            crate::i18n::tr("Keep Editing")
                         }))
                         .clicked();
                     let action = match (pending, restarting) {
-                        (true, true) => "Restart anyway",
-                        (true, false) => "Close anyway",
-                        (false, true) => "Discard and Restart",
-                        (false, false) => "Discard and Close",
+                        (true, true) => crate::i18n::tr("Restart anyway"),
+                        (true, false) => crate::i18n::tr("Close anyway"),
+                        (false, true) => crate::i18n::tr("Discard and Restart"),
+                        (false, false) => crate::i18n::tr("Discard and Close"),
                     };
                     discard = ui.add(widgets::action(action)).clicked();
                 });

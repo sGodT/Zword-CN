@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! The Hex view's state and reads: the dump's layout and page cache, the
 //! selected bytes, clicks back to code, Go to, data locations in the
 //! centre, and the View Bytes fallback for files that did not parse.
@@ -277,7 +278,7 @@ impl Tab {
     pub(super) fn hex_panel(&mut self, ui: &mut Ui) -> Option<inspection::Action> {
         self.hex_sync(ui.ctx());
         let Some((_, source)) = self.hex.source.clone() else {
-            widgets::empty_state(ui, "Open a binary to see its bytes.", None);
+            widgets::empty_state(ui, crate::i18n::tr("Open a binary to see its bytes."), None);
             return None;
         };
         let file = matches!(source, HexSource::File(_));
@@ -308,9 +309,9 @@ impl Tab {
             .layout
             .as_ref()
             .and_then(|layout| layout.as_ref().ok());
-        let mut meta = vec!["Observed".to_owned()];
+        let mut meta = vec![crate::i18n::tr("Observed").to_owned()];
         if file {
-            meta.push("file offsets".into());
+            meta.push(crate::i18n::tr("file offsets").into());
         }
         if let (Some(range), Some(layout)) = (selected, layout) {
             if layout.space == Space::Address {
@@ -327,20 +328,23 @@ impl Tab {
             }
         }
         let mut submit = false;
-        let (_, edit) = widgets::pane_header_with(ui, "Hex", &meta.join(" · "), false, |ui| {
-            let edit = ui.add(
-                egui::TextEdit::singleline(&mut self.hex.go_to)
-                    .font(egui::TextStyle::Monospace)
-                    .desired_width(tokens::S6 * 9.0)
-                    .hint_text("Go to…"),
-            );
-            submit = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-            edit
-        });
+        let (_, edit) =
+            widgets::pane_header_with(ui, crate::i18n::tr("Hex"), &meta.join(" · "), false, |ui| {
+                let edit = ui.add(
+                    egui::TextEdit::singleline(&mut self.hex.go_to)
+                        .font(egui::TextStyle::Monospace)
+                        .desired_width(tokens::S6 * 9.0)
+                        .hint_text(crate::i18n::tr("Go to…")),
+                );
+                submit = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                edit
+            });
         let edit = edit.on_hover_text(if file {
-            "A file offset in hex. Enter goes there."
+            crate::i18n::tr("A file offset in hex. Enter goes there.")
         } else {
-            "An address in hex, or off and a file offset (off 0x1c000). Enter goes there."
+            crate::i18n::tr(
+                "An address in hex, or off and a file offset (off 0x1c000). Enter goes there.",
+            )
         });
         if edit.changed() {
             self.hex.go_to_error = None;
@@ -348,7 +352,7 @@ impl Tab {
         if submit {
             let target = dump::parse_target(&self.hex.go_to).and_then(|target| match layout {
                 Some(layout) => layout.resolve(target),
-                None => Err("The segments are still being read.".into()),
+                None => Err(crate::i18n::tr("The segments are still being read.").into()),
             });
             match target {
                 Ok(address) => {
@@ -374,7 +378,7 @@ impl Tab {
             None => {
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.label(text::caption("Reading the segment table…"));
+                    ui.label(text::caption(crate::i18n::tr("Reading the segment table…")));
                 });
                 return;
             }
@@ -384,7 +388,10 @@ impl Tab {
                 if let Some(detail) = &error.detail {
                     shown.on_hover_text(detail);
                 }
-                if ui.add(widgets::small_action("Retry")).clicked() {
+                if ui
+                    .add(widgets::small_action(crate::i18n::tr("Retry")))
+                    .clicked()
+                {
                     self.hex.layout = None;
                 }
                 return;
@@ -411,7 +418,9 @@ impl Tab {
                 if let Some(detail) = &error.detail {
                     line.on_hover_text(detail);
                 }
-                retry = ui.add(widgets::small_action("Retry")).clicked();
+                retry = ui
+                    .add(widgets::small_action(crate::i18n::tr("Retry")))
+                    .clicked();
             });
             if retry {
                 self.hex.cache.retry_failed();

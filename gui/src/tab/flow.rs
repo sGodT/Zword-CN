@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! Data-flow questions and Create Function Here, from the item menus.
 //!
 //! A right-click on a variable or parameter in the pseudocode asks the
@@ -532,7 +533,7 @@ impl Tab {
         };
         let (Some(binary), Some(view)) = (self.state.binary.as_ref(), self.state.view.as_ref())
         else {
-            widgets::flash(ctx, "Open a function to trace its values");
+            widgets::flash(ctx, crate::i18n::tr("Open a function to trace its values"));
             return;
         };
         let Some(binary_id) = binary.binary_id.clone() else {
@@ -582,7 +583,10 @@ impl Tab {
             return;
         }
         if self.nav.flow.defining.is_some() {
-            widgets::flash(ctx, "A function is being created; wait for it to finish");
+            widgets::flash(
+                ctx,
+                crate::i18n::tr("A function is being created; wait for it to finish"),
+            );
             return;
         }
         self.nav.flow.defining = Some(address);
@@ -599,7 +603,10 @@ impl Tab {
             });
         widgets::flash(
             ctx,
-            format!("Creating a function at {}…", text::addr(address)),
+            crate::i18n::render(
+                "Creating a function at {0}…",
+                &[("0", format!("{}", text::addr(address)))],
+            ),
         );
     }
 
@@ -662,10 +669,15 @@ impl Tab {
             Ok(defined) => defined,
             Err(error) => {
                 let error = text::error_text(&error);
-                self.state.activity.error(format!(
-                    "Could not create a function at {}: {}",
-                    text::addr(address),
-                    error.detail.as_deref().unwrap_or(&error.message)
+                self.state.activity.error(crate::i18n::render(
+                    "Could not create a function at {0}: {1}",
+                    &[
+                        ("0", format!("{}", text::addr(address))),
+                        (
+                            "1",
+                            format!("{}", error.detail.as_deref().unwrap_or(&error.message)),
+                        ),
+                    ],
                 ));
                 widgets::flash(ctx, &error.message);
                 return;
@@ -674,10 +686,13 @@ impl Tab {
         if !defined.defined {
             let why = defined
                 .refused
-                .unwrap_or_else(|| "The engine refused the start.".into());
-            self.state.activity.log(format!(
-                "No function created at {}: {why}",
-                text::addr(address)
+                .unwrap_or_else(|| crate::i18n::tr("The engine refused the start.").into());
+            self.state.activity.log(crate::i18n::render(
+                "No function created at {0}: {why}",
+                &[
+                    ("0", format!("{}", text::addr(address))),
+                    ("why", format!("{why}")),
+                ],
             ));
             widgets::flash(ctx, text::sentence_case(&why));
             return;
@@ -700,13 +715,22 @@ impl Tab {
                 ));
             }
         }
-        self.state.activity.log(format!(
-            "Created a function at {}{inside}",
-            text::addr(address)
+        self.state.activity.log(crate::i18n::render(
+            "Created a function at {0}{inside}",
+            &[
+                ("0", format!("{}", text::addr(address))),
+                ("inside", format!("{inside}")),
+            ],
         ));
         widgets::flash(
             ctx,
-            format!("Created a function at {}{inside}", text::addr(address)),
+            crate::i18n::render(
+                "Created a function at {0}{inside}",
+                &[
+                    ("0", format!("{}", text::addr(address))),
+                    ("inside", format!("{inside}")),
+                ],
+            ),
         );
         self.jump_to(address, Some(address));
     }
@@ -723,8 +747,10 @@ impl Tab {
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.label(
-                        text::caption("No function holds this executable address.")
-                            .color(DARK.text_muted),
+                        text::caption(crate::i18n::tr(
+                            "No function holds this executable address.",
+                        ))
+                        .color(DARK.text_muted),
                     );
                     let busy = self.nav.flow.defining.is_some();
                     let create = ui
@@ -732,9 +758,9 @@ impl Tab {
                             !busy,
                             widgets::small_action(ItemAction::DefineFunction.label()),
                         )
-                        .on_hover_text(
+                        .on_hover_text(crate::i18n::tr(
                             "State a function start here (saved with the binary's annotations)",
-                        );
+                        ));
                     if create.clicked() {
                         self.define_function_at(ui.ctx(), address);
                     }

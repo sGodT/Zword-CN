@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! Pseudocode rows and their coverage summary. The gutter shows observed
 //! addresses, while the code pane renders inferred text.
 //!
@@ -96,7 +97,10 @@ pub fn status_row(d: &Decompilation, page_error: Option<&str>) -> Option<StatusR
         if pseudo == Status::Complete {
             pseudo = Status::Partial;
         }
-        reasons.push(format!("Pseudocode paging stopped. {error}"));
+        reasons.push(crate::i18n::render(
+            "Pseudocode paging stopped. {error}",
+            &[("error", format!("{error}"))],
+        ));
     }
     let mut layers: Vec<(&str, &Status)> = Vec::new();
     if pseudo != Status::Missing {
@@ -114,7 +118,13 @@ pub fn status_row(d: &Decompilation, page_error: Option<&str>) -> Option<StatusR
     let worst = layers.iter().map(|(_, s)| *s).max_by_key(|s| severity(s))?;
     let body = layers
         .iter()
-        .map(|(name, status)| format!("{name} {}", status.label()))
+        .map(|(name, status)| {
+            format!(
+                "{} {}",
+                crate::i18n::tr(name),
+                crate::i18n::tr(status.label())
+            )
+        })
         .collect::<Vec<_>>()
         .join(" · ");
     let body = text::sentence_case(&body);
@@ -125,9 +135,15 @@ pub fn status_row(d: &Decompilation, page_error: Option<&str>) -> Option<StatusR
     };
     reasons.extend(d.partial_reasons.iter().cloned());
     if !d.index.warnings.is_empty() {
-        reasons.push(format!(
-            "The index has {} — see Details",
-            text::counted(d.index.warnings.len(), "warning", "warnings")
+        reasons.push(crate::i18n::render(
+            "The index has {0} — see Details",
+            &[(
+                "0",
+                format!(
+                    "{}",
+                    text::counted(d.index.warnings.len(), "warning", "warnings")
+                ),
+            )],
         ));
     }
     if let Some(relocations) = &d.unapplied_relocations {
@@ -138,7 +154,7 @@ pub fn status_row(d: &Decompilation, page_error: Option<&str>) -> Option<StatusR
                 text::counted(count, "relocation site", "relocation sites")
             )
         } else {
-            "Relocations of this function were not applied — see Details".into()
+            crate::i18n::tr("Relocations of this function were not applied — see Details").into()
         });
     }
     if let Some(unknowns) = &d.unknowns {
@@ -148,7 +164,7 @@ pub fn status_row(d: &Decompilation, page_error: Option<&str>) -> Option<StatusR
         reasons.push(note.clone());
     }
     if reasons.is_empty() && severity(worst) > 0 {
-        reasons.push("The engine gave no reason.".into());
+        reasons.push(crate::i18n::tr("The engine gave no reason.").into());
     }
     Some(StatusRow {
         text,
@@ -200,7 +216,9 @@ fn unknown_details(ui: &mut Ui, unknowns: &Unknowns) {
         ui.horizontal(|ui| {
             match row.address {
                 Some(address) => ui.label(text::code(text::addr(address)).color(DARK.observed)),
-                None => ui.label(text::caption("no address").color(DARK.text_muted)),
+                None => {
+                    ui.label(text::caption(crate::i18n::tr("no address")).color(DARK.text_muted))
+                }
             };
             ui.add(egui::Label::new(text::caption(&row.reason).color(DARK.text)).wrap());
         });
@@ -279,7 +297,11 @@ pub fn refine_notice(view: &FunctionView) -> Option<RefineNotice> {
     }
     let (text, color, refining) = match &view.refine {
         RefineState::Final | RefineState::Refined { .. } => return None,
-        RefineState::FirstPass => ("First-pass answer".to_owned(), DARK.inferred, false),
+        RefineState::FirstPass => (
+            crate::i18n::tr("First-pass answer").to_owned(),
+            DARK.inferred,
+            false,
+        ),
         RefineState::Retrying { attempt, of } => (
             format!(
                 "First-pass answer, refining{} (repeat {attempt} of {of})",
@@ -290,7 +312,7 @@ pub fn refine_notice(view: &FunctionView) -> Option<RefineNotice> {
         ),
         RefineState::Ended { attempts, reason } => {
             reasons.push(reason.clone());
-            reasons.push("Decompile again (F5) to ask once more.".into());
+            reasons.push(crate::i18n::tr("Decompile again (F5) to ask once more.").into());
             (
                 format!(
                     "{} First-pass answer, not refined after {}",
@@ -328,7 +350,7 @@ fn refinement_details(ui: &mut Ui, view: &FunctionView, d: &Decompilation) {
         }
         return;
     };
-    widgets::subheader(ui, "Refinement");
+    widgets::subheader(ui, crate::i18n::tr("Refinement"));
     ui.horizontal(|ui| {
         if notice.refining {
             ui.spinner();
@@ -341,8 +363,8 @@ fn refinement_details(ui: &mut Ui, view: &FunctionView, d: &Decompilation) {
             facts.push(format!("bounded by {}", bound.replace('_', " ")));
         }
         match r.index_stored {
-            Some(true) => facts.push("function index stored".into()),
-            Some(false) => facts.push("no function index yet".into()),
+            Some(true) => facts.push(crate::i18n::tr("function index stored").into()),
+            Some(false) => facts.push(crate::i18n::tr("no function index yet").into()),
             None => {}
         }
         if let (Some(budget), Some(elapsed)) = (r.budget_ms, r.elapsed_ms) {
@@ -384,7 +406,7 @@ fn relocation_details(ui: &mut Ui, d: &Decompilation) {
                         Some(address) => {
                             ui.label(text::code(text::addr(address)).color(DARK.observed))
                         }
-                        None => ui.label(text::caption("address not given")),
+                        None => ui.label(text::caption(crate::i18n::tr("address not given"))),
                     };
                     match site.loaded_by {
                         Some(by) => ui.label(text::caption(format!(
@@ -399,8 +421,7 @@ fn relocation_details(ui: &mut Ui, d: &Decompilation) {
         ui.add(
             egui::Label::new(
                 text::caption(
-                    "What is read at these sites is the object's stored bytes or the \
-                     layout's marker, not a linked target or address.",
+                    crate::i18n::tr("What is read at these sites is the object's stored bytes or the layout's marker, not a linked target or address."),
                 )
                 .color(DARK.text_muted),
             )
@@ -415,7 +436,9 @@ fn relocation_details(ui: &mut Ui, d: &Decompilation) {
             )));
         }
         None if relocations.more => {
-            ui.label(text::caption("More sites are not listed by the engine."));
+            ui.label(text::caption(crate::i18n::tr(
+                "More sites are not listed by the engine.",
+            )));
         }
         None => {}
     }
@@ -458,7 +481,7 @@ pub fn errors(ui: &mut Ui, view: &FunctionView) {
 }
 
 fn status_label(ui: &mut Ui, status: &Status) {
-    let label = text::sentence_case(status.label());
+    let label = text::sentence_case(crate::i18n::tr(status.label()));
     let label = if theme::status_warns(status) {
         format!("{} {label}", text::WARN_GLYPH)
     } else {
@@ -472,20 +495,20 @@ pub fn coverage_details(ui: &mut Ui, view: &FunctionView) {
     if let Some(d) = &view.decompilation {
         refinement_details(ui, view, d);
     }
-    widgets::subheader(ui, "Coverage");
+    widgets::subheader(ui, crate::i18n::tr("Coverage"));
     let Some(d) = &view.decompilation else {
-        ui.label(text::caption("No decompilation result."));
+        ui.label(text::caption(crate::i18n::tr("No decompilation result.")));
         return;
     };
     egui::Grid::new("coverage_statuses")
         .spacing([tokens::S6, tokens::S1])
         .show(ui, |ui| {
             for (label, status) in [
-                ("Answer", &d.status),
-                ("Pseudocode", &d.coverage_status),
-                ("Lifted instructions", &d.ir_status),
-                ("Control flow", &d.graph_status),
-                ("Analysis", &d.analysis_status),
+                (crate::i18n::tr("Answer"), &d.status),
+                (crate::i18n::tr("Pseudocode"), &d.coverage_status),
+                (crate::i18n::tr("Lifted instructions"), &d.ir_status),
+                (crate::i18n::tr("Control flow"), &d.graph_status),
+                (crate::i18n::tr("Analysis"), &d.analysis_status),
             ] {
                 if *status != Status::Missing {
                     ui.label(text::ui(label));
@@ -494,12 +517,12 @@ pub fn coverage_details(ui: &mut Ui, view: &FunctionView) {
                 }
             }
             if let Some(confidence) = &d.confidence {
-                ui.label(text::ui("Confidence"));
+                ui.label(text::ui(crate::i18n::tr("Confidence")));
                 ui.label(text::caption(text::sentence_case(confidence)));
                 ui.end_row();
             }
             if let Some(time) = view.decompile_time {
-                ui.label(text::ui("Decompiled in"));
+                ui.label(text::ui(crate::i18n::tr("Decompiled in")));
                 ui.label(text::caption(format!("{} ms", time.as_millis())));
                 ui.end_row();
             }
@@ -560,7 +583,11 @@ pub fn coverage_details(ui: &mut Ui, view: &FunctionView) {
         );
     }
     if d.declared_elf_start {
-        line(ui, "Declared ELF function start".into(), DARK.observed);
+        line(
+            ui,
+            crate::i18n::tr("Declared ELF function start").into(),
+            DARK.observed,
+        );
     }
     if let Some(source) = &d.name_inferred_from {
         line(ui, format!("Name inferred from {source}"), DARK.inferred);
@@ -593,7 +620,7 @@ fn identified_names(d: &Decompilation) -> HashSet<String> {
     for line in d.lines.iter().take(16) {
         let mut rest = line.shown();
         while let Some(pos) = rest.find("identified from its code: ") {
-            rest = &rest[pos + "identified from its code: ".len()..];
+            rest = &rest[pos + crate::i18n::tr("identified from its code: ").len()..];
             let name: String = rest
                 .chars()
                 .take_while(|c| c.is_alphanumeric() || *c == '_' || *c == ':' || *c == '.')
@@ -933,7 +960,7 @@ pub fn lines_with(
         return None;
     };
     if dec.lines.is_empty() {
-        widgets::empty_state(ui, "No pseudocode in the answer.", None);
+        widgets::empty_state(ui, crate::i18n::tr("No pseudocode in the answer."), None);
         return None;
     }
 
@@ -1345,7 +1372,7 @@ fn copy_function(egui_ctx: &egui::Context, address: u64, d: &Decompilation, ctx:
             egui_ctx.copy_text(text);
             widgets::flash(egui_ctx, notice);
         }
-        None => widgets::flash(egui_ctx, "No code to copy yet"),
+        None => widgets::flash(egui_ctx, crate::i18n::tr("No code to copy yet")),
     }
 }
 

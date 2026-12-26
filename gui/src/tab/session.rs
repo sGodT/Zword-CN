@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! The tab's link to a local session: agent notifications, navigation
 //! from agents, the focus this tab publishes and name refreshes.
 
@@ -144,7 +145,7 @@ impl Tab {
         };
         if self.session.attached && self.session.id.is_some() && !client.is_alive() {
             self.session.id = None;
-            let message = "The local session has disconnected.".to_owned();
+            let message = crate::i18n::tr("The local session has disconnected.").to_owned();
             self.state.server = crate::model::ServerState::Failed {
                 message: message.clone(),
             };
@@ -392,7 +393,7 @@ impl Tab {
                 self.session.pending_store = None;
                 self.state
                     .activity
-                    .error("The session artifact could not be opened.");
+                    .error(crate::i18n::tr("The session artifact could not be opened."));
                 return;
             }
             // Established tabs route other binaries to their own tab above.
@@ -483,9 +484,9 @@ impl Tab {
             self.pending_instruction = None;
         } else {
             self.session.lines = None;
-            self.state
-                .activity
-                .error("The requested pseudocode lines are unavailable.");
+            self.state.activity.error(crate::i18n::tr(
+                "The requested pseudocode lines are unavailable.",
+            ));
         }
     }
 

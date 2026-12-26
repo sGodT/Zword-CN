@@ -1,16 +1,17 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! Per-user directories of the desktop application on each platform.
 //!
 //! The GUI keeps two kinds of private state of its own: eframe's saved
 //! settings and workspace, and the staging folders that hold the one copied
 //! file each open imports. By default they follow the platform convention:
 //!
-//! - Windows: eframe's roaming `%APPDATA%\zword-gui\data`, staging in
-//!   `%LOCALAPPDATA%\zword-gui\imports`.
-//! - macOS: `~/Library/Application Support/zword-gui`, with staging in its
+//! - Windows: eframe's roaming `%APPDATA%\zword-cn\data`, staging in
+//!   `%LOCALAPPDATA%\zword-cn\imports`.
+//! - macOS: `~/Library/Application Support/zword-cn`, with staging in its
 //!   `imports` folder.
-//! - Other Unix: eframe's `$XDG_DATA_HOME/zword-gui`; staging in
-//!   `$XDG_STATE_HOME/zword-gui/imports` (`~/.local/state` when unset).
+//! - Other Unix: eframe's `$XDG_DATA_HOME/zword-cn`; staging in
+//!   `$XDG_STATE_HOME/zword-cn/imports` (`~/.local/state` when unset).
 //!
 //! `--profile DIR` or `ZWORD_GUI_PROFILE_DIR` moves both into one absolute
 //! directory, so tests and QA runs never read or change the user's profile.
@@ -21,9 +22,9 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 /// The eframe application ID, which names the default profile folder.
-pub const APP_ID: &str = "zword-gui";
+pub const APP_ID: &str = "zword-cn";
 /// Keep the user-facing title independent of the persistent application ID.
-pub const TITLE: &str = concat!("Zword ", env!("CARGO_PKG_VERSION"), " preview");
+pub const TITLE: &str = "Zword-CN 0.1.0 (Zword 0.2.5)";
 /// eframe's settings file inside a profile, as in its default folder.
 pub const SETTINGS_FILE: &str = "app.ron";
 /// Environment override for the profile directory.
@@ -249,7 +250,7 @@ mod tests {
         let parent = platform_staging_parent(Path::new("/Users/u/Library/Application Support"));
         assert_eq!(
             parent,
-            Path::new("/Users/u/Library/Application Support/zword-gui/imports")
+            Path::new("/Users/u/Library/Application Support/zword-cn/imports")
         );
     }
 }

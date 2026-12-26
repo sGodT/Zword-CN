@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! The command catalogue and the menu bar: one definition, two renderers.
 //!
 //! Every [`Command`] has one label ([`Command::label`]) and one shortcut
@@ -160,7 +161,11 @@ impl Command {
     /// before it runs). Menus, toolbars and hints all use it; items that
     /// carry a value (a recent file, a tab, a session) show that value in
     /// their own entry, and this names the command itself.
-    pub const fn label(self) -> &'static str {
+    pub fn label(self) -> &'static str {
+        crate::i18n::tr(self.source_label())
+    }
+
+    pub const fn source_label(self) -> &'static str {
         match self {
             Command::About => "About Zword",
             Command::Settings => "Settings…",
@@ -795,7 +800,12 @@ pub fn build(state: &MenuState) -> Vec<Menu> {
         recent.named(Command::OpenRecent(index), recent_label(path), !modal, None);
     }
     if state.recent.is_empty() {
-        recent.named(Command::OpenRecent(0), "No recent files", false, None);
+        recent.named(
+            Command::OpenRecent(0),
+            crate::i18n::tr("No recent files"),
+            false,
+            None,
+        );
     }
     file.submenu(Command::OpenRecent(0).label(), recent.done());
     file.separator()
@@ -815,7 +825,12 @@ pub fn build(state: &MenuState) -> Vec<Menu> {
         );
     }
     if state.sessions.is_empty() {
-        sessions.named(Command::AttachSession(0), "No active sessions", false, None);
+        sessions.named(
+            Command::AttachSession(0),
+            crate::i18n::tr("No active sessions"),
+            false,
+            None,
+        );
     }
     let interop = doc && !state.interop_busy;
     file.item(Command::ImportInterop, interop)
@@ -846,7 +861,7 @@ pub fn build(state: &MenuState) -> Vec<Menu> {
             .item(Command::Quit, true);
     }
     menus.push(Menu {
-        title: "File".into(),
+        title: crate::i18n::tr("File").into(),
         entries: file.done(),
     });
 
@@ -882,7 +897,7 @@ pub fn build(state: &MenuState) -> Vec<Menu> {
         .item(Command::FindInView, function)
         .item(Command::Search, doc);
     menus.push(Menu {
-        title: "Edit".into(),
+        title: crate::i18n::tr("Edit").into(),
         entries: edit.done(),
     });
 
@@ -914,7 +929,7 @@ pub fn build(state: &MenuState) -> Vec<Menu> {
         .item(Command::ZoomOut, can_zoom(zoom, false))
         .item(Command::ZoomReset, (zoom - 1.0).abs() > ZOOM_NEAR);
     menus.push(Menu {
-        title: "View".into(),
+        title: crate::i18n::tr("View").into(),
         entries: view.done(),
     });
 
@@ -936,7 +951,7 @@ pub fn build(state: &MenuState) -> Vec<Menu> {
         .item(Command::NextTab, state.tabs.len() > 1 && !modal)
         .item(Command::PreviousTab, state.tabs.len() > 1 && !modal);
     menus.push(Menu {
-        title: "Go".into(),
+        title: crate::i18n::tr("Go").into(),
         entries: go.done(),
     });
 
@@ -950,7 +965,7 @@ pub fn build(state: &MenuState) -> Vec<Menu> {
         .separator()
         .item(Command::ApplySignatures, interop);
     menus.push(Menu {
-        title: "Analysis".into(),
+        title: crate::i18n::tr("Analysis").into(),
         entries: analysis.done(),
     });
 
@@ -971,7 +986,7 @@ pub fn build(state: &MenuState) -> Vec<Menu> {
     let mut colors = Builder::new(state);
     colors.named(
         Command::TagColor(None),
-        "None",
+        crate::i18n::tr("None"),
         has_tab,
         Some(state.active_color.is_none()),
     );
@@ -1004,11 +1019,11 @@ pub fn build(state: &MenuState) -> Vec<Menu> {
             state.active_group == Some(true),
         )
         .item(Command::CloseGroup, grouped);
-    window.submenu("Tab Group", group.done());
+    window.submenu(crate::i18n::tr("Tab Group"), group.done());
     window.separator();
     for n in 1..=9 {
         let label = if n == 9 {
-            "Last Tab".to_owned()
+            crate::i18n::tr("Last Tab").to_owned()
         } else {
             format!("Tab {n}")
         };
@@ -1034,9 +1049,9 @@ pub fn build(state: &MenuState) -> Vec<Menu> {
     if state.tabs.len() > WINDOW_MENU_TABS {
         window.named(
             Command::ToggleFiles,
-            format!(
-                "{} more in the Files sidebar…",
-                state.tabs.len() - WINDOW_MENU_TABS
+            crate::i18n::render(
+                "{0} more in the Files sidebar…",
+                &[("0", format!("{}", state.tabs.len() - WINDOW_MENU_TABS))],
             ),
             true,
             None,
@@ -1046,7 +1061,7 @@ pub fn build(state: &MenuState) -> Vec<Menu> {
         window.separator().system(SystemItem::BringAllToFront);
     }
     menus.push(Menu {
-        title: "Window".into(),
+        title: crate::i18n::tr("Window").into(),
         entries: window.done(),
     });
 
@@ -1057,7 +1072,7 @@ pub fn build(state: &MenuState) -> Vec<Menu> {
         help.separator().item(Command::About, true);
     }
     menus.push(Menu {
-        title: "Help".into(),
+        title: crate::i18n::tr("Help").into(),
         entries: help.done(),
     });
     menus

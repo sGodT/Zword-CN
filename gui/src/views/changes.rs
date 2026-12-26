@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! The Changes view: the binary's annotations by their newest change, an
 //! audit trail of what agents and users named, commented and noted.
 //!
@@ -361,7 +362,7 @@ impl ChangesFeed {
             )?;
             reply["revision"]
                 .as_u64()
-                .ok_or_else(|| "annotations reply has no revision".to_owned())
+                .ok_or_else(|| crate::i18n::tr("annotations reply has no revision").to_owned())
         });
         ctx.request_repaint_after(Duration::from_secs_f64(PROBE_SECS));
     }
@@ -483,10 +484,10 @@ impl ChangesFeed {
         cx: &FeedContext<'_>,
     ) -> Option<Action> {
         let Some((generation, binary_id)) = binary else {
-            widgets::pane_header(ui, "Changes", "");
+            widgets::pane_header(ui, crate::i18n::tr("Changes"), "");
             widgets::empty_state(
                 ui,
-                "Open a binary to see who changed its annotations.",
+                crate::i18n::tr("Open a binary to see who changed its annotations."),
                 None,
             );
             return None;
@@ -510,8 +511,8 @@ impl ChangesFeed {
 
         let mut refresh = false;
         let meta = self.meta();
-        widgets::pane_header_with(ui, "Changes", &meta, cx.list.focused, |ui| {
-            if widgets::icon_button(ui, "↻", "Read the changes again").clicked() {
+        widgets::pane_header_with(ui, crate::i18n::tr("Changes"), &meta, cx.list.focused, |ui| {
+            if widgets::icon_button(ui, "↻", crate::i18n::tr("Read the changes again")).clicked() {
                 refresh = true;
             }
             if self.load.pending() || self.revert.pending() || self.olds_load.pending() {
@@ -520,8 +521,7 @@ impl ChangesFeed {
         })
         .0
         .on_hover_text(
-            "Each annotation by its newest change. Annotations are stated by a user or an \
-             agent, not observed or inferred by Zword. An entry removed since is not listed.",
+            crate::i18n::tr("Each annotation by its newest change. Annotations are stated by a user or an agent, not observed or inferred by Zword. An entry removed since is not listed."),
         );
         if refresh {
             self.request_read(&ctx, worker, binary_id);
@@ -530,7 +530,10 @@ impl ChangesFeed {
             Some(Ok(read)) => Arc::clone(read),
             Some(Err(error)) => {
                 error_line(ui, error);
-                if ui.add(widgets::small_action("Retry")).clicked() {
+                if ui
+                    .add(widgets::small_action(crate::i18n::tr("Retry")))
+                    .clicked()
+                {
                     self.request_read(&ctx, worker, binary_id);
                 }
                 return None;
@@ -578,22 +581,28 @@ impl ChangesFeed {
             );
         }
         if let Some(error) = &self.olds_error {
-            warning_line(ui, "Earlier values could not be read.").on_hover_text(error);
+            warning_line(ui, crate::i18n::tr("Earlier values could not be read."))
+                .on_hover_text(error);
         }
         if read.entries.is_empty() {
             widgets::empty_state(
                 ui,
-                "No annotations yet. Renames, comments and notes by you and by agents show here.",
+                crate::i18n::tr(
+                    "No annotations yet. Renames, comments and notes by you and by agents show here.",
+                ),
                 None,
             );
             return None;
         }
         if self.order.is_empty() {
-            let who = self.filter.as_ref().map_or("this author", Author::label);
+            let who = self
+                .filter
+                .as_ref()
+                .map_or(crate::i18n::tr("this author"), Author::label);
             if widgets::empty_state(
                 ui,
                 &format!("No entries were last changed by {who}."),
-                Some("Show All"),
+                Some(crate::i18n::tr("Show All")),
             ) {
                 self.filter = None;
             }
@@ -648,10 +657,15 @@ impl ChangesFeed {
         let total = read.entries.len();
         let authors = authors(&read.entries).len();
         match &self.filter {
-            Some(_) => format!(
-                "{} of {}",
-                text::grouped(self.order.len() as u64),
-                text::counted(total, "change", "changes")
+            Some(_) => crate::i18n::render(
+                "{0} of {1}",
+                &[
+                    ("0", format!("{}", text::grouped(self.order.len() as u64))),
+                    (
+                        "1",
+                        format!("{}", text::counted(total, "change", "changes")),
+                    ),
+                ],
             ),
             None => format!(
                 "{} · {}",
@@ -667,16 +681,19 @@ impl ChangesFeed {
         let counts = authors(&read.entries);
         let mut ask = None;
         ui.horizontal(|ui| {
-            ui.label(text::caption("Author").color(DARK.text_muted));
+            ui.label(text::caption(crate::i18n::tr("Author")).color(DARK.text_muted));
             let shown = match &self.filter {
                 Some(author) => author_choice(author, counts.get(author).copied().unwrap_or(0)),
-                None => "All authors".to_owned(),
+                None => crate::i18n::tr("All authors").to_owned(),
             };
             egui::ComboBox::from_id_salt("changes_author")
                 .selected_text(text::ui(shown))
                 .show_ui(ui, |ui| {
                     if ui
-                        .selectable_label(self.filter.is_none(), text::ui("All authors"))
+                        .selectable_label(
+                            self.filter.is_none(),
+                            text::ui(crate::i18n::tr("All authors")),
+                        )
                         .clicked()
                     {
                         self.filter = None;
@@ -699,16 +716,18 @@ impl ChangesFeed {
                 .map(|author| by_author(&read.entries, author))
                 .unwrap_or_default();
             let reason = match &self.filter {
-                None => Some("Pick an author first"),
-                Some(_) if entries.is_empty() => {
-                    Some("No entries were last changed by this author")
+                None => Some(crate::i18n::tr("Pick an author first")),
+                Some(_) if entries.is_empty() => Some(crate::i18n::tr(
+                    "No entries were last changed by this author",
+                )),
+                Some(_) if self.revert.pending() => {
+                    Some(crate::i18n::tr("A revert is being written"))
                 }
-                Some(_) if self.revert.pending() => Some("A revert is being written"),
                 Some(_) => None,
             };
             let label = match &self.filter {
                 Some(author) => format!("Revert All by {}…", author.label()),
-                None => "Revert All by Author…".to_owned(),
+                None => crate::i18n::tr("Revert All by Author…").to_owned(),
             };
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if widgets::action_with_hint(ui, &label, None, reason).clicked()
@@ -730,33 +749,37 @@ impl ChangesFeed {
         let order = &self.order;
         let author_width = measure
             .caption_widest(ui, entries.iter().map(|entry| entry.author.label()))
-            .max(measure.caption(ui, "Author ▼"));
+            .max(measure.caption(ui, crate::i18n::tr("Author ▼")));
         let kind_width = measure
             .caption_widest(ui, entries.iter().map(|entry| kind_label(entry)))
-            .max(measure.caption(ui, "Kind ▼"));
-        let revert_width = measure.caption(ui, "Revert") + 2.0 * ui.spacing().button_padding.x;
+            .max(measure.caption(ui, crate::i18n::tr("Kind ▼")));
+        let revert_width =
+            measure.caption(ui, crate::i18n::tr("Revert")) + 2.0 * ui.spacing().button_padding.x;
         let columns = [
             ListColumn::new(
-                "Time",
+                crate::i18n::tr("Time"),
                 Col::fixed(
                     measure
                         .caption(ui, "00:00:00")
-                        .max(measure.caption(ui, "Time ▼")),
+                        .max(measure.caption(ui, crate::i18n::tr("Time ▼"))),
                 )
                 .optional(3),
             )
             .sortable(),
             ListColumn::new(
-                "Author",
-                Col::flex(author_width, measure.caption(ui, "Auth…")),
+                crate::i18n::tr("Author"),
+                Col::flex(author_width, measure.caption(ui, crate::i18n::tr("Auth…"))),
             )
             .sortable(),
-            ListColumn::new("Kind", Col::fixed(kind_width).optional(2)).sortable(),
+            ListColumn::new(crate::i18n::tr("Kind"), Col::fixed(kind_width).optional(2)).sortable(),
             // "old → new" keeps room for two names; the function (often the
             // same name) leaves first.
-            ListColumn::new("Change", Col::flex(measure.mono(48), measure.mono(22))),
             ListColumn::new(
-                "Function",
+                crate::i18n::tr("Change"),
+                Col::flex(measure.mono(48), measure.mono(22)),
+            ),
+            ListColumn::new(
+                crate::i18n::tr("Function"),
                 Col::flex(measure.mono(20), measure.mono(14))
                     .optional(1)
                     .yielding(),
@@ -776,7 +799,7 @@ impl ChangesFeed {
             let one = ui
                 .add_enabled(
                     reason.is_none(),
-                    egui::Button::new(text::ui("Revert This Change")),
+                    egui::Button::new(text::ui(crate::i18n::tr("Revert This Change"))),
                 )
                 .on_disabled_hover_text(reason.unwrap_or_default());
             if one.clicked() {
@@ -807,7 +830,7 @@ impl ChangesFeed {
             .map(|entry| measure.caption_estimate(entry.author.label()))
             .fold(0.0, f32::max)
             * 1.2
-            + measure.caption(ui, "Revert All by …") * 1.2
+            + measure.caption(ui, crate::i18n::tr("Revert All by …")) * 1.2
             + tokens::S6;
         let out = list_table_with(
             ui,
@@ -842,7 +865,10 @@ impl ChangesFeed {
                         let reason = revert_blocked(entry, olds.get(&row_key(entry)), reverting);
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                             let response = ui
-                                .add_enabled(reason.is_none(), widgets::small_action("Revert"))
+                                .add_enabled(
+                                    reason.is_none(),
+                                    widgets::small_action(crate::i18n::tr("Revert")),
+                                )
                                 .on_hover_text(format!(
                                     "Revert this change: {}",
                                     revert_hint(entry, olds.get(&row_key(entry)), cx)
@@ -912,7 +938,10 @@ struct Picked {
 /// ([`ChangesFeed::press_confirm`]); Escape there cancels it
 /// ([`ChangesFeed::cancel_confirm`]).
 fn confirm_strip(ui: &mut Ui, ask: &RevertAsk, busy: bool, keys: bool) -> Option<DialogButton> {
-    let who = ask.author.as_ref().map_or("the author", Author::label);
+    let who = ask
+        .author
+        .as_ref()
+        .map_or(crate::i18n::tr("the author"), Author::label);
     ui.add_space(tokens::S2);
     ui.label(text::ui(format!(
         "Revert {}? Each entry goes back to its value before {who} set it. If one changed \
@@ -926,7 +955,7 @@ fn confirm_strip(ui: &mut Ui, ask: &RevertAsk, busy: bool, keys: bool) -> Option
     let height = 3.0 * tokens::S2 + tokens::HAIRLINE + tokens::ROW;
     let pressed = ui
         .allocate_ui(egui::vec2(ui.available_width(), height), |ui| {
-            widgets::confirm_buttons(ui, "Cancel", &primary, !busy, keys)
+            widgets::confirm_buttons(ui, crate::i18n::tr("Cancel"), &primary, !busy, keys)
         })
         .inner;
     widgets::rule(ui);
@@ -994,16 +1023,16 @@ pub fn display_order(
 /// The kind as the Kind column says it.
 pub fn kind_label(entry: &ChangedEntry) -> &'static str {
     match entry.kind.as_str() {
-        FUNCTION_NAME => "Function name",
-        FUNCTION_COMMENT => "Function comment",
-        ADDRESS_COMMENT => "Comment",
-        GLOBAL_NAME => "Global name",
-        VARIABLE_NAME => "Variable name",
-        NOTE if entry.address().is_some() => "Bookmark",
-        NOTE => "Note",
-        TAG => "Tag",
-        FUNCTION_DEFINITION => "Function start",
-        _ => "Other",
+        FUNCTION_NAME => crate::i18n::tr("Function name"),
+        FUNCTION_COMMENT => crate::i18n::tr("Function comment"),
+        ADDRESS_COMMENT => crate::i18n::tr("Comment"),
+        GLOBAL_NAME => crate::i18n::tr("Global name"),
+        VARIABLE_NAME => crate::i18n::tr("Variable name"),
+        NOTE if entry.address().is_some() => crate::i18n::tr("Bookmark"),
+        NOTE => crate::i18n::tr("Note"),
+        TAG => crate::i18n::tr("Tag"),
+        FUNCTION_DEFINITION => crate::i18n::tr("Function start"),
+        _ => crate::i18n::tr("Other"),
     }
 }
 
@@ -1070,12 +1099,14 @@ fn revert_blocked<'a>(
     reverting: bool,
 ) -> Option<&'a str> {
     if reverting {
-        return Some("A revert is being written");
+        return Some(crate::i18n::tr("A revert is being written"));
     }
     if revertible_kind(&entry.kind).is_none() {
         return Some(match entry.kind.as_str() {
-            FUNCTION_DEFINITION => "Function starts are changed with Define Function",
-            _ => "Zword cannot revert this kind of entry",
+            FUNCTION_DEFINITION => {
+                crate::i18n::tr("Function starts are changed with Define Function")
+            }
+            _ => crate::i18n::tr("Zword cannot revert this kind of entry"),
         });
     }
     match earlier {
@@ -1088,9 +1119,11 @@ fn revert_blocked<'a>(
 fn revert_hint(entry: &ChangedEntry, earlier: Option<&Earlier>, cx: &FeedContext<'_>) -> String {
     match earlier {
         Some(Earlier::Known(Some(_))) => format!("back to “{}”", shown_earlier(entry, earlier, cx)),
-        Some(Earlier::Known(None)) => "it had no entry before; the entry is removed".into(),
+        Some(Earlier::Known(None)) => {
+            crate::i18n::tr("it had no entry before; the entry is removed").into()
+        }
         Some(Earlier::Unknown(reason)) => reason.clone(),
-        None => "its earlier value is being read".into(),
+        None => crate::i18n::tr("its earlier value is being read").into(),
     }
 }
 
@@ -1184,7 +1217,7 @@ fn change_cell(ui: &mut Ui, entry: &ChangedEntry, earlier: Option<&Earlier>, cx:
             "\nWas: not known. {}",
             text::display_label(reason)
         )),
-        None => hover.push_str("\nWas: reading…"),
+        None => hover.push_str(crate::i18n::tr("\nWas: reading…")),
     }
     crate::overview::cell(ui, job, Some(&hover));
 }
@@ -1283,7 +1316,9 @@ pub fn done_event(ask: &RevertAsk, done: RevertDone) -> FeedEvent {
             let reason = done
                 .skipped
                 .first()
-                .map_or("nothing to revert", |(_, reason)| reason.as_str());
+                .map_or(crate::i18n::tr("nothing to revert"), |(_, reason)| {
+                    reason.as_str()
+                });
             FeedEvent::Refused {
                 notice: format!("Cannot revert: {reason}"),
                 log: format!(
@@ -1297,7 +1332,7 @@ pub fn done_event(ask: &RevertAsk, done: RevertDone) -> FeedEvent {
 
 /// The notice and Log line for a revert that failed.
 fn failed_event(ask: Option<&RevertAsk>, message: &str) -> FeedEvent {
-    let label = ask.map_or("the change", |ask| ask.label.as_str());
+    let label = ask.map_or(crate::i18n::tr("the change"), |ask| ask.label.as_str());
     FeedEvent::Refused {
         notice: format!("Revert failed: {}", text::error_text(message).message),
         log: format!("Revert of {label} failed: {message}"),

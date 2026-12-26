@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! How a tab's width is shared between the code pane and the two side
 //! panes: the function rail on the left and the inspector on the right.
 //!
@@ -454,8 +455,8 @@ fn set_last_width(ctx: &egui::Context, rail: Rail, width: f32) {
 
 fn rail_name(rail: Rail) -> &'static str {
     match rail {
-        Rail::Functions => "Functions",
-        Rail::Inspector => "Inspector",
+        Rail::Functions => crate::i18n::tr("Functions"),
+        Rail::Inspector => crate::i18n::tr("Inspector"),
     }
 }
 
@@ -468,7 +469,7 @@ pub fn user_folded_hint(rail: Rail) -> String {
 pub fn folded_hint(rail: Rail) -> String {
     let other = match rail {
         Rail::Functions => "inspector",
-        Rail::Inspector => "function list",
+        Rail::Inspector => crate::i18n::tr("function list"),
     };
     format!(
         "{} folded to keep the code readable. Click to open it; the {other} folds instead.",

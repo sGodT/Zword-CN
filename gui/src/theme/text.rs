@@ -1,3 +1,4 @@
+// Modified for Zword-CN community edition.
 //! Text helpers: the type scale as `RichText`, and formatters for
 //! addresses, counts, progress, key hints, statuses and errors.
 //!
@@ -202,6 +203,12 @@ pub fn offset(offset: u64) -> String {
 
 /// "1 tab", "2 tabs", "0 tabs".
 pub fn counted(n: usize, one: &str, many: &str) -> String {
+    if crate::i18n::chinese() {
+        let pattern = format!("{{n}} {one}");
+        if crate::i18n::tr(&pattern) != pattern {
+            return crate::i18n::render(&pattern, &[("n", grouped(n as u64))]);
+        }
+    }
     format!("{} {}", grouped(n as u64), if n == 1 { one } else { many })
 }
 

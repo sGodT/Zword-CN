@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! The status bar and the Log window.
 //!
 //! - Status bar: one CAPTION row. On the left the server state in sentence
@@ -58,7 +59,7 @@ pub fn show(ui: &mut Ui, state: &mut AppState, show_log: &mut bool, extra: &Extr
                 && matches!(state.server, ServerState::Stopped)
                 && health.stopped.is_none()
             {
-                ui.label(text::caption("Ready"));
+                ui.label(text::caption(crate::i18n::tr("Ready")));
                 if let Some((scope, tip)) = &extra.store {
                     widgets::vrule(ui);
                     ui.label(text::caption(*scope)).on_hover_text(tip);
@@ -89,14 +90,17 @@ pub fn show(ui: &mut Ui, state: &mut AppState, show_log: &mut bool, extra: &Extr
                     text::caption(text::counted(extra.agents, "agent", "agents"))
                         .color(DARK.observed),
                 )
-                .on_hover_text("Agent sessions with this file open (Window > Agents)");
+                .on_hover_text(crate::i18n::tr(
+                    "Agent sessions with this file open (Window > Agents)",
+                ));
             }
             if let Some((task, fraction)) = &state.activity.task {
                 widgets::vrule(ui);
                 progress(ui, task, *fraction);
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let log = text_action(ui, "Log").on_hover_text("Show the activity log");
+                let log = text_action(ui, crate::i18n::tr("Log"))
+                    .on_hover_text(crate::i18n::tr("Show the activity log"));
                 if log.clicked() {
                     *show_log = !*show_log;
                 }
@@ -111,12 +115,12 @@ pub fn show(ui: &mut Ui, state: &mut AppState, show_log: &mut bool, extra: &Extr
                         || (state.activity.last_error.is_none() && notice.is_none()))
                 {
                     widgets::vrule(ui);
-                    ui.label(text::caption("Inferred").color(DARK.inferred))
-                        .on_hover_text(
+                    ui.label(text::caption(crate::i18n::tr("Inferred")).color(DARK.inferred))
+                        .on_hover_text(crate::i18n::tr(
                             "Analysis results such as function boundaries, types and pseudocode.",
-                        );
-                    ui.label(text::caption("Observed").color(DARK.observed))
-                        .on_hover_text("Bytes and metadata read from the file.");
+                        ));
+                    ui.label(text::caption(crate::i18n::tr("Observed")).color(DARK.observed))
+                        .on_hover_text(crate::i18n::tr("Bytes and metadata read from the file."));
                 }
                 if let Some(notice) = notice {
                     widgets::vrule(ui);
@@ -152,20 +156,23 @@ fn server(ui: &mut Ui, server: &ServerState, health: &EngineHealth) {
             Some(stopped) => (
                 stopped,
                 DARK.bad,
-                "The engine for this tab ended. Its last output is in the Log.",
+                crate::i18n::tr("The engine for this tab ended. Its last output is in the Log."),
             ),
             None => (
-                "Engine delayed",
+                crate::i18n::tr("Engine delayed"),
                 DARK.warn,
-                "An engine operation is taking longer than expected or timed out. You can wait or restart the engine.",
+                crate::i18n::tr(
+                    "An engine operation is taking longer than expected or timed out. You can wait or restart the engine.",
+                ),
             ),
         };
         mark(ui, color);
         let label = ui.label(text::caption(message).color(color));
         label.widget_info(|| WidgetInfo::labeled(Role::Status, true, message));
         label.on_hover_text(tip);
-        let restart = text_action(ui, "Restart")
-            .on_hover_text("Start zword-mcp again at the same place in this file");
+        let restart = text_action(ui, crate::i18n::tr("Restart")).on_hover_text(crate::i18n::tr(
+            "Start zword-mcp again at the same place in this file",
+        ));
         if restart.clicked() {
             request(ui.ctx(), HealthAction::Restart);
         }
@@ -174,7 +181,7 @@ fn server(ui: &mut Ui, server: &ServerState, health: &EngineHealth) {
     match server {
         ServerState::Stopped => {
             mark(ui, DARK.text_weak);
-            ui.label(text::caption("Server stopped"));
+            ui.label(text::caption(crate::i18n::tr("Server stopped")));
         }
         ServerState::Starting(exe) => {
             ui.add(egui::Spinner::new().size(tokens::CAPTION));
@@ -216,12 +223,12 @@ fn server(ui: &mut Ui, server: &ServerState, health: &EngineHealth) {
         ServerState::Failed { message } => {
             mark(ui, DARK.bad);
             let shown = text::error_text(message);
-            ui.label(text::caption("Server failed").color(DARK.bad))
+            ui.label(text::caption(crate::i18n::tr("Server failed")).color(DARK.bad))
                 .on_hover_text(shown.detail.unwrap_or(shown.message));
         }
         ServerState::Attached { info, session_id } => {
             mark(ui, DARK.ok);
-            ui.label(text::caption("Local session").color(DARK.text))
+            ui.label(text::caption(crate::i18n::tr("Local session")).color(DARK.text))
                 .on_hover_text(format!(
                     "Session {session_id}\n{} {}",
                     info.name, info.version
@@ -266,7 +273,7 @@ pub enum HealthAction {
 
 /// "This window has no agent session".
 pub fn no_session_title() -> &'static str {
-    "This window has no agent session"
+    crate::i18n::tr("This window has no agent session")
 }
 
 fn health_id() -> Id {
@@ -342,7 +349,8 @@ fn mark(ui: &mut Ui, color: Color32) {
         0.0,
         color,
     );
-    response.widget_info(|| WidgetInfo::labeled(Role::Image, true, "Server state"));
+    response
+        .widget_info(|| WidgetInfo::labeled(Role::Image, true, crate::i18n::tr("Server state")));
 }
 
 /// The open file's name, with where it came from on hover; "Failed:
@@ -401,19 +409,31 @@ fn analysis_words(raw: &str) -> String {
         && let Some((done, total)) = counts.split_once('/')
         && let (Ok(done), Ok(total)) = (done.parse::<usize>(), total.parse::<usize>())
     {
-        return format!("Analyzing {} {unit}", text::progress(done, Some(total)));
+        return crate::i18n::render(
+            "Analyzing {0} {unit}",
+            &[
+                ("0", format!("{}", text::progress(done, Some(total)))),
+                ("unit", format!("{unit}")),
+            ],
+        );
     }
     if raw.starts_with("failed: ") || raw == "failed" {
-        return "Analysis failed".to_owned();
+        return crate::i18n::tr("Analysis failed").to_owned();
     }
     if raw == "preparing analysis" {
-        return format!("Preparing analysis{}", text::ELLIPSIS);
+        return crate::i18n::render(
+            "Preparing analysis{0}",
+            &[("0", format!("{}", text::ELLIPSIS))],
+        );
     }
     if let Some(rest) = raw.strip_prefix("paused (")
         && let Some((reason, totals)) = rest.split_once(')')
     {
         let totals = totals.trim_start_matches(':').trim();
-        let mut words = format!("Analysis paused · {reason}");
+        let mut words = crate::i18n::render(
+            "Analysis paused · {reason}",
+            &[("reason", format!("{reason}"))],
+        );
         if !totals.is_empty() {
             words.push_str(" · ");
             words.push_str(totals);
@@ -421,7 +441,7 @@ fn analysis_words(raw: &str) -> String {
         return words;
     }
     if let Some(totals) = raw.strip_prefix("analyzed: ") {
-        return format!("Analyzed · {totals}");
+        return crate::i18n::render("Analyzed · {totals}", &[("totals", format!("{totals}"))]);
     }
     text::sentence_case(raw)
 }
@@ -479,9 +499,9 @@ fn error_label(ui: &mut Ui, raw: &str) -> Option<ErrorClick> {
             if let Some(detail) = &shown.detail {
                 ui.label(text::code_meta(detail));
             }
-            ui.label(text::caption(
+            ui.label(text::caption(crate::i18n::tr(
                 "Click to open the log, right-click to dismiss",
-            ));
+            )));
         });
     response.widget_info(|| WidgetInfo::labeled(Role::Status, true, &shown.message));
     if response.clicked() {
@@ -528,7 +548,7 @@ impl Level {
     /// The level column: "Info", "▲ Warn", "⚠ Error".
     pub fn label(self) -> String {
         match self {
-            Level::Info => "Info".to_owned(),
+            Level::Info => crate::i18n::tr("Info").to_owned(),
             Level::Warn => format!("{} Warn", text::WARN_GLYPH),
             Level::Error => format!("{} Error", text::BAD_GLYPH),
         }
@@ -769,12 +789,12 @@ fn clear_lines(activity: &mut Activity, request: &ClearRequest) {
 
 pub fn log_window(ctx: &Context, state: &AppState, open: &mut bool) {
     let mut close = false;
-    widgets::dialog("Log")
+    widgets::dialog(crate::i18n::tr("Log"))
         .open(open)
         .resizable(true)
         .default_size([760.0, 340.0])
         .show(ctx, |ui| {
-            close = widgets::dialog_header(ui, "Log");
+            close = widgets::dialog_header(ui, crate::i18n::tr("Log"));
             log_body(ui, &state.activity);
         });
     if close {
@@ -797,7 +817,7 @@ pub fn log_body(ui: &mut Ui, activity: &Activity) {
             footer(ui, activity, &lines);
         });
     if lines.is_empty() {
-        widgets::empty_state(ui, "Nothing logged yet", None);
+        widgets::empty_state(ui, crate::i18n::tr("Nothing logged yet"), None);
         ui.allocate_space(ui.available_size());
     } else {
         table(ui, activity, &lines);
@@ -824,15 +844,15 @@ fn footer(ui: &mut Ui, activity: &Activity, lines: &[LogLine<'_>]) {
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             let empty = activity.log.is_empty();
             let clear = ui
-                .add_enabled(!empty, widgets::small_action("Clear"))
-                .on_hover_text("Remove these lines from the log");
+                .add_enabled(!empty, widgets::small_action(crate::i18n::tr("Clear")))
+                .on_hover_text(crate::i18n::tr("Remove these lines from the log"));
             widgets::focus_ring(ui, &clear);
             if clear.clicked() {
                 request_clear(ui.ctx(), activity);
             }
             let copy = ui
-                .add_enabled(!empty, widgets::small_action("Copy"))
-                .on_hover_text("Copy the whole log");
+                .add_enabled(!empty, widgets::small_action(crate::i18n::tr("Copy")))
+                .on_hover_text(crate::i18n::tr("Copy the whole log"));
             widgets::focus_ring(ui, &copy);
             if copy.clicked() {
                 copy_all(ui.ctx(), activity);
@@ -981,9 +1001,9 @@ fn table(ui: &mut Ui, activity: &Activity, lines: &[LogLine<'_>]) {
                 );
                 let mut x = head.left() + pad;
                 for (title, w) in [
-                    ("Time", columns.time),
-                    ("Level", columns.level),
-                    ("Message", columns.message),
+                    (crate::i18n::tr("Time"), columns.time),
+                    (crate::i18n::tr("Level"), columns.level),
+                    (crate::i18n::tr("Message"), columns.message),
                 ] {
                     painter.text(
                         pos2(x, head.center().y),
@@ -1014,7 +1034,7 @@ fn table(ui: &mut Ui, activity: &Activity, lines: &[LogLine<'_>]) {
 fn copy_line(ctx: &Context, activity: &Activity, index: usize) {
     if let Some(raw) = activity.log.get(index) {
         ctx.copy_text(parse_line(raw).message.into_owned());
-        widgets::flash(ctx, "Copied the log line");
+        widgets::flash(ctx, crate::i18n::tr("Copied the log line"));
     }
 }
 
@@ -1022,12 +1042,12 @@ fn copy_line(ctx: &Context, activity: &Activity, index: usize) {
 fn row_menu(response: &Response, activity: &Activity, selected: Option<usize>) {
     response.context_menu(|ui| {
         if let Some(index) = selected
-            && ui.button(text::ui("Copy Line")).clicked()
+            && ui.button(text::ui(crate::i18n::tr("Copy Line"))).clicked()
         {
             copy_line(ui.ctx(), activity, index);
             ui.close();
         }
-        if ui.button(text::ui("Copy All")).clicked() {
+        if ui.button(text::ui(crate::i18n::tr("Copy All"))).clicked() {
             copy_all(ui.ctx(), activity);
             ui.close();
         }

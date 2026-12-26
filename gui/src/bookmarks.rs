@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! Bookmarks and address notes, stored as the binary's annotations.
 //!
 //! A bookmark is a `note` annotation with the key `bookmark.0x<address>`
@@ -55,7 +56,10 @@ pub fn merge(replies: &[Value]) -> Result<Listing, String> {
     let mut truncated = false;
     for reply in replies {
         let entries = reply["entries"].as_array().ok_or_else(|| {
-            crate::mcp::tools::reply_message(reply, "The server returned no annotations.")
+            crate::mcp::tools::reply_message(
+                reply,
+                crate::i18n::tr("The server returned no annotations."),
+            )
         })?;
         revision = revision.max(reply["revision"].as_u64());
         truncated |= reply["next_offset"].as_u64().is_some();
@@ -80,9 +84,11 @@ pub fn merge(replies: &[Value]) -> Result<Listing, String> {
                 }
                 _ => continue,
             };
-            let value = entry["value"].as_str().ok_or("The bookmark has no text.")?;
+            let value = entry["value"]
+                .as_str()
+                .ok_or(crate::i18n::tr("The bookmark has no text."))?;
             if entry["value_truncated"] == true || value.len() > crate::mcp::text::MAX_VALUE_BYTES {
-                return Err("The bookmark could not be read in full.".into());
+                return Err(crate::i18n::tr("The bookmark could not be read in full.").into());
             }
             let value = Some(value.to_owned());
             let row = rows.entry(address).or_insert_with(|| Bookmark {
@@ -266,9 +272,10 @@ fn coherent_listing(replies: &[Value]) -> Result<Listing, String> {
             page["status"] != "complete" || page["revision"].as_u64() != listing.revision
         })
     {
-        return Err(
-            "The bookmarks changed while loading. Retry to read the current values.".into(),
-        );
+        return Err(crate::i18n::tr(
+            "The bookmarks changed while loading. Retry to read the current values.",
+        )
+        .into());
     }
     Ok(listing)
 }
@@ -293,7 +300,9 @@ fn complete_draft(
     }
     let target = coherent_listing(&replies)?;
     if listing.revision != target.revision || target.truncated {
-        return Err("Could not read the complete bookmark. Retry to refresh.".into());
+        return Err(
+            crate::i18n::tr("Could not read the complete bookmark. Retry to refresh.").into(),
+        );
     }
     listing.bookmarks.retain(|row| row.address != address);
     listing.bookmarks.extend(target.bookmarks);
@@ -496,7 +505,7 @@ impl Bookmarks {
             Some(Ok(Saved::Conflict)) => {
                 self.message = Some((
                     false,
-                    "The annotations changed since they were read. Review the reloaded bookmarks and save again."
+                    crate::i18n::tr("The annotations changed since they were read. Review the reloaded bookmarks and save again.")
                         .into(),
                 ));
                 self.invalidate();
@@ -514,7 +523,11 @@ impl Bookmarks {
         current: Option<(u64, String)>,
     ) -> Option<Action> {
         let Some((generation, binary_id)) = binary else {
-            widgets::empty_state(ui, "Open a binary to keep bookmarks.", None);
+            widgets::empty_state(
+                ui,
+                crate::i18n::tr("Open a binary to keep bookmarks."),
+                None,
+            );
             return None;
         };
         self.select_binary(generation, binary_id);
@@ -528,12 +541,13 @@ impl Bookmarks {
         }
 
         ui.horizontal(|ui| {
-            widgets::subheader(ui, "Annotations")
-                .on_hover_text("Stated by a user or an agent; not observed or inferred by Zword.");
+            widgets::subheader(ui, crate::i18n::tr("Annotations")).on_hover_text(crate::i18n::tr(
+                "Stated by a user or an agent; not observed or inferred by Zword.",
+            ));
             if let Some((address, label)) = current.clone()
                 && widgets::action_with_hint(
                     ui,
-                    "Bookmark Here",
+                    crate::i18n::tr("Bookmark Here"),
                     Some(crate::shortcuts::BOOKMARK),
                     None,
                 )
@@ -571,7 +585,10 @@ impl Bookmarks {
             Some(Ok(listing)) => listing.clone(),
             Some(Err(error)) => {
                 crate::overview::error_line(ui, error);
-                if ui.add(widgets::small_action("Retry")).clicked() {
+                if ui
+                    .add(widgets::small_action(crate::i18n::tr("Retry")))
+                    .clicked()
+                {
                     self.invalidate();
                 }
                 return None;
@@ -613,7 +630,10 @@ impl Bookmarks {
         }
         if let Some(bookmark) = remove {
             if self.saving() || self.dirty() {
-                widgets::flash(&ctx, "Finish editing the current bookmark first");
+                widgets::flash(
+                    &ctx,
+                    crate::i18n::tr("Finish editing the current bookmark first"),
+                );
             } else {
                 self.submit(&ctx, worker, binary_id, remove_edits(&bookmark));
             }
@@ -634,13 +654,13 @@ impl Bookmarks {
             .num_columns(2)
             .spacing([tokens::S4, tokens::S2])
             .show(ui, |ui| {
-                ui.label(text::ui("Address"));
+                ui.label(text::ui(crate::i18n::tr("Address")));
                 ui.label(text::code(text::addr(draft.address)).color(DARK.observed));
                 ui.end_row();
-                ui.label(text::ui("Label"));
+                ui.label(text::ui(crate::i18n::tr("Label")));
                 let label = ui.add(
                     egui::TextEdit::singleline(&mut draft.label)
-                        .hint_text(text::caption("Label"))
+                        .hint_text(text::caption(crate::i18n::tr("Label")))
                         .desired_width(f32::INFINITY),
                 );
                 if std::mem::take(&mut self.focus_draft) {
@@ -650,10 +670,12 @@ impl Bookmarks {
                     pressed = Some(DialogButton::Primary);
                 }
                 ui.end_row();
-                ui.label(text::ui("Note"));
+                ui.label(text::ui(crate::i18n::tr("Note")));
                 ui.add(
                     egui::TextEdit::multiline(&mut draft.note)
-                        .hint_text(text::caption("Note at this address (an address comment)"))
+                        .hint_text(text::caption(crate::i18n::tr(
+                            "Note at this address (an address comment)",
+                        )))
                         .desired_rows(2)
                         .desired_width(f32::INFINITY),
                 );
@@ -661,10 +683,10 @@ impl Bookmarks {
             });
         if let Some(latest) = conflict {
             if latest.label != self.base.label {
-                changed_elsewhere(ui, "Label", latest.label.as_deref());
+                changed_elsewhere(ui, crate::i18n::tr("Label"), latest.label.as_deref());
             }
             if latest.note != self.base.note {
-                changed_elsewhere(ui, "Note", latest.note.as_deref());
+                changed_elsewhere(ui, crate::i18n::tr("Note"), latest.note.as_deref());
             }
             if let Some(choice) = conflict_buttons(ui) {
                 self.update_draft(Some(choice));
@@ -678,7 +700,12 @@ impl Bookmarks {
         let height = 3.0 * tokens::S2 + tokens::HAIRLINE + tokens::ROW;
         let buttons = ui
             .allocate_ui(egui::vec2(ui.available_width(), height), |ui| {
-                widgets::dialog_buttons(ui, "Cancel", "Save", ready)
+                widgets::dialog_buttons(
+                    ui,
+                    crate::i18n::tr("Cancel"),
+                    crate::i18n::tr("Save"),
+                    ready,
+                )
             })
             .inner;
         ui.add_space(tokens::S2);
@@ -716,30 +743,42 @@ fn bookmark_table(ui: &mut Ui, bookmarks: &[Bookmark]) -> (Option<Action>, RowPi
     let label_width = bookmarks
         .iter()
         .map(|b| {
-            let label = ui_width(ui, b.label.as_deref().unwrap_or("Note"));
+            let label = ui_width(ui, b.label.as_deref().unwrap_or(crate::i18n::tr("Note")));
             let agent = if b.by.as_deref() == Some("agent") {
-                measure.caption(ui, "Agent") + spacing
+                measure.caption(ui, crate::i18n::tr("Agent")) + spacing
             } else {
                 0.0
             };
             label + agent
         })
         .fold(0.0, f32::max);
-    let agent_width = measure.caption(ui, "Agent") + spacing;
+    let agent_width = measure.caption(ui, crate::i18n::tr("Agent")) + spacing;
     let note_width = measure.caption_widest(ui, bookmarks.iter().filter_map(|b| b.note.as_deref()));
     let padding = 2.0 * ui.spacing().button_padding.x;
-    let actions_width =
-        measure.caption(ui, "Edit") + measure.caption(ui, "Remove") + 2.0 * padding + spacing;
+    let actions_width = measure.caption(ui, crate::i18n::tr("Edit"))
+        + measure.caption(ui, crate::i18n::tr("Remove"))
+        + 2.0 * padding
+        + spacing;
     // Columns are shown whole; the note leaves first (it is then on the
     // label's hover).
     let columns = layout_columns_whole(
         ui,
         &[
-            Col::fixed(measure.mono(digits).max(measure.caption(ui, "Address"))),
-            Col::flex(label_width, measure.caption(ui, "Label") * 2.0),
-            Col::flex(note_width, measure.caption(ui, "Note") * 2.0)
-                .yielding()
-                .optional(1),
+            Col::fixed(
+                measure
+                    .mono(digits)
+                    .max(measure.caption(ui, crate::i18n::tr("Address"))),
+            ),
+            Col::flex(
+                label_width,
+                measure.caption(ui, crate::i18n::tr("Label")) * 2.0,
+            ),
+            Col::flex(
+                note_width,
+                measure.caption(ui, crate::i18n::tr("Note")) * 2.0,
+            )
+            .yielding()
+            .optional(1),
             Col::fixed(actions_width),
         ],
     );
@@ -767,7 +806,7 @@ fn bookmark_table(ui: &mut Ui, bookmarks: &[Bookmark]) -> (Option<Action>, RowPi
                         );
                     }
                     1 => {
-                        let label = bookmark.label.as_deref().unwrap_or("Note");
+                        let label = bookmark.label.as_deref().unwrap_or(crate::i18n::tr("Note"));
                         let agent = bookmark.by.as_deref() == Some("agent");
                         let hover = bookmark
                             .note
@@ -781,8 +820,8 @@ fn bookmark_table(ui: &mut Ui, bookmarks: &[Bookmark]) -> (Option<Action>, RowPi
                                 Layout::left_to_right(Align::Center),
                                 |ui| cell(ui, text::ui(label), hover.as_deref()),
                             );
-                            ui.label(text::caption("Agent").color(DARK.inferred))
-                                .on_hover_text("An agent stated this");
+                            ui.label(text::caption(crate::i18n::tr("Agent")).color(DARK.inferred))
+                                .on_hover_text(crate::i18n::tr("An agent stated this"));
                         } else {
                             cell(ui, text::ui(label), hover.as_deref());
                         }
@@ -794,10 +833,16 @@ fn bookmark_table(ui: &mut Ui, bookmarks: &[Bookmark]) -> (Option<Action>, RowPi
                     }
                     _ => {
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            if ui.add(widgets::small_action("Remove")).clicked() {
+                            if ui
+                                .add(widgets::small_action(crate::i18n::tr("Remove")))
+                                .clicked()
+                            {
                                 remove = Some(bookmark.clone());
                             }
-                            if ui.add(widgets::small_action("Edit")).clicked() {
+                            if ui
+                                .add(widgets::small_action(crate::i18n::tr("Edit")))
+                                .clicked()
+                            {
                                 edit = Some(bookmark.clone());
                             }
                         });

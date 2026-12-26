@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! zword-gui: a desktop front end that drives the zword engine only through
 //! the `zword-mcp` stdio interface.
 //!
@@ -14,6 +15,7 @@ mod analysis_job;
 pub mod app;
 pub mod bookmarks;
 mod file_dialog;
+pub mod i18n;
 mod import_stage;
 pub mod item_menu;
 pub mod labels;

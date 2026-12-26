@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! The disassembly pane: observed instructions and their original bytes,
 //! from the saved graph behind the decompilation, in IDA-style columns.
 //!
@@ -118,14 +119,14 @@ fn warnings_label(ui: &mut Ui, view: &FunctionView, open: bool) -> Response {
             if view.disasm_warnings.len() > 12 {
                 ui.label(text::caption(text::counted(
                     view.disasm_warnings.len() - 12,
-                    "more warning",
-                    "more warnings",
+                    crate::i18n::tr("more warning"),
+                    crate::i18n::tr("more warnings"),
                 )));
             }
             ui.label(text::caption(if open {
-                "Click to hide the list."
+                crate::i18n::tr("Click to hide the list.")
             } else {
-                "Click to show the list under the header."
+                crate::i18n::tr("Click to show the list under the header.")
             }));
         })
 }
@@ -144,7 +145,7 @@ pub fn header(ui: &mut Ui, view: &FunctionView) {
         egui::Layout::left_to_right(egui::Align::Center),
         |ui| {
             ui.set_min_size(vec2(width, tokens::HEADER_H));
-            let title = ui.label(text::header("Disassembly"));
+            let title = ui.label(text::header(crate::i18n::tr("Disassembly")));
             if view.disasm_loading {
                 ui.spinner();
             }
@@ -170,29 +171,29 @@ pub fn header(ui: &mut Ui, view: &FunctionView) {
             let dot = |ui: &mut Ui| {
                 ui.label(text::caption(SEPARATOR).color(DARK.text_muted));
             };
-            const OBSERVED: &str = "Observed bytes";
-            const SAVED: &str = "Saved graph";
-            let linear = format!("{} Linear decode", text::WARN_GLYPH);
+            let observed_label = crate::i18n::tr("Observed bytes");
+            let saved_label = crate::i18n::tr("Saved graph");
+            let linear = format!("{} {}", text::WARN_GLYPH, crate::i18n::tr("Linear decode"));
             let count = instruction_count(view.instructions.len());
-            let observed = fits(ui, OBSERVED, false);
+            let observed = fits(ui, observed_label, false);
             if observed {
-                ui.label(text::caption(OBSERVED).color(DARK.observed));
+                ui.label(text::caption(observed_label).color(DARK.observed));
             } else {
-                dropped.push(OBSERVED);
+                dropped.push(observed_label);
             }
             match view.disasm_source {
-                Some(DisasmSource::PinnedGraph) if observed && fits(ui, SAVED, true) => {
+                Some(DisasmSource::PinnedGraph) if observed && fits(ui, saved_label, true) => {
                     dot(ui);
-                    ui.label(text::caption(SAVED)).on_hover_text(
-                        "Function membership is inferred from the saved control-flow graph.",
+                    ui.label(text::caption(saved_label)).on_hover_text(
+                        crate::i18n::tr("Function membership is inferred from the saved control-flow graph."),
                     );
                 }
-                Some(DisasmSource::PinnedGraph) => dropped.push(SAVED),
+                Some(DisasmSource::PinnedGraph) => dropped.push(saved_label),
                 Some(DisasmSource::Linear) if observed && fits(ui, &linear, true) => {
                     dot(ui);
                     ui.label(text::caption(&linear).color(DARK.warn))
                         .on_hover_text(
-                            "No saved graph. Linear decoding may include data or neighbouring functions.",
+                            crate::i18n::tr("No saved graph. Linear decoding may include data or neighbouring functions."),
                         );
                 }
                 Some(DisasmSource::Linear) => dropped.push(&linear),
@@ -1131,7 +1132,7 @@ pub fn instructions_with(
 ) -> Option<DisasmAction> {
     if view.instructions.is_empty() {
         if !view.disasm_loading && view.disasm_error.is_none() {
-            ui.label(text::caption("No instructions returned."));
+            ui.label(text::caption(crate::i18n::tr("No instructions returned.")));
         }
         return None;
     }
@@ -1460,7 +1461,7 @@ fn paint_row(
             ui.ctx().copy_text(text);
             widgets::flash(ui.ctx(), notice);
         }
-        None => widgets::flash(ui.ctx(), "No code to copy yet"),
+        None => widgets::flash(ui.ctx(), crate::i18n::tr("No code to copy yet")),
     };
     let action = if let Some(picked) = row_menu(
         ui,
@@ -1545,7 +1546,10 @@ fn row_menu(
 pub fn selection_summary(ui: &mut Ui, view: &FunctionView) {
     ui.horizontal(|ui| {
         if let Some(index) = view.selected_line {
-            ui.label(text::caption(format!("Line {}", index + 1)));
+            ui.label(text::caption(crate::i18n::render(
+                "Line {0}",
+                &[("0", format!("{}", index + 1))],
+            )));
         }
         if let Some(address) = view.selected_instruction {
             ui.label(text::code_meta(text::addr(address)).color(DARK.observed));
@@ -1556,27 +1560,32 @@ pub fn selection_summary(ui: &mut Ui, view: &FunctionView) {
 /// The recorded citations and disassembly diagnostics, on demand.
 pub fn source_details(ui: &mut Ui, view: &FunctionView) -> Option<u64> {
     let mut selected = None;
-    widgets::subheader(ui, "Sources");
+    widgets::subheader(ui, crate::i18n::tr("Sources"));
     if let Some((index, line)) = view
         .selected_line
         .and_then(|index| view.lines().get(index).map(|line| (index, line)))
     {
-        ui.label(text::caption(format!("Line {}", index + 1)));
+        ui.label(text::caption(crate::i18n::render(
+            "Line {0}",
+            &[("0", format!("{}", index + 1))],
+        )));
         let spans = line.cited();
         if spans.is_empty() {
-            ui.label(text::caption("No instruction citation for this line."));
+            ui.label(text::caption(crate::i18n::tr(
+                "No instruction citation for this line.",
+            )));
         }
         for span in spans {
             let kind = if line.call_sites.iter().any(|c| c.address == span.address) {
-                "Call"
+                crate::i18n::tr("Call")
             } else if line
                 .control
                 .as_ref()
                 .is_some_and(|c| c.address == span.address)
             {
-                "Branch"
+                crate::i18n::tr("Branch")
             } else {
-                "Source"
+                crate::i18n::tr("Source")
             };
             if source_row(ui, view, kind, span.address, &span.bytes, true) {
                 selected = Some(span.address);
@@ -1588,9 +1597,9 @@ pub fn source_details(ui: &mut Ui, view: &FunctionView) -> Option<u64> {
             .as_ref()
             .is_some_and(|d| d.source_is.as_deref() == Some("lowest_cited_instruction"))
         {
-            ui.label(text::caption(
+            ui.label(text::caption(crate::i18n::tr(
                 "Source uses the lowest cited instruction address.",
-            ));
+            )));
         }
     } else if let Some(instruction) = view
         .selected_instruction
@@ -1599,19 +1608,19 @@ pub fn source_details(ui: &mut Ui, view: &FunctionView) -> Option<u64> {
         source_row(
             ui,
             view,
-            "Instruction",
+            crate::i18n::tr("Instruction"),
             instruction.address,
             &instruction.bytes,
             false,
         );
     } else {
-        ui.label(text::caption(
+        ui.label(text::caption(crate::i18n::tr(
             "Select a line or instruction to inspect its bytes.",
-        ));
+        )));
     }
     if !view.disasm_warnings.is_empty() {
         widgets::rule(ui);
-        widgets::subheader(ui, "Disassembly warnings");
+        widgets::subheader(ui, crate::i18n::tr("Disassembly warnings"));
         for warning in &view.disasm_warnings {
             ui.label(text::caption(format!("{} {warning}", text::WARN_GLYPH)).color(DARK.warn));
         }
@@ -1635,7 +1644,7 @@ fn source_row(
                 egui::Button::selectable(view.citation_address() == Some(address), label)
                     .frame_when_inactive(false),
             )
-            .on_hover_text("Inspect this instruction")
+            .on_hover_text(crate::i18n::tr("Inspect this instruction"))
             .clicked()
         } else {
             ui.label(label);
@@ -1666,13 +1675,14 @@ fn citation_evidence(ui: &mut Ui, view: &FunctionView) {
         }) => {
             ui.horizontal_wrapped(|ui| {
                 let label = if *partial {
-                    "Direct decode (partial)"
+                    crate::i18n::tr("Direct decode (partial)")
                 } else {
-                    "Direct decode"
+                    crate::i18n::tr("Direct decode")
                 };
-                ui.label(text::caption(label)).on_hover_text(
-                    "Decoded at the cited address. Saved control-flow coverage is unchanged.",
-                );
+                ui.label(text::caption(label))
+                    .on_hover_text(crate::i18n::tr(
+                        "Decoded at the cited address. Saved control-flow coverage is unchanged.",
+                    ));
                 ui.label(text::code(text::addr(instruction.address)).color(DARK.observed));
                 ui.label(
                     text::code(style::spaced_bytes(&instruction.bytes)).color(DARK.observed_bytes),
@@ -1681,10 +1691,26 @@ fn citation_evidence(ui: &mut Ui, view: &FunctionView) {
             });
             return;
         }
-        Some(Missing(message)) => ("No instruction at", message.as_str(), DARK.warn),
-        Some(Unsupported(message)) => ("Decoding unsupported at", message.as_str(), DARK.warn),
-        Some(Failed(message)) => ("Could not read instruction at", message.as_str(), DARK.bad),
-        None => ("Reading cited instruction at", "", DARK.text_muted),
+        Some(Missing(message)) => (
+            crate::i18n::tr("No instruction at"),
+            message.as_str(),
+            DARK.warn,
+        ),
+        Some(Unsupported(message)) => (
+            crate::i18n::tr("Decoding unsupported at"),
+            message.as_str(),
+            DARK.warn,
+        ),
+        Some(Failed(message)) => (
+            crate::i18n::tr("Could not read instruction at"),
+            message.as_str(),
+            DARK.bad,
+        ),
+        None => (
+            crate::i18n::tr("Reading cited instruction at"),
+            "",
+            DARK.text_muted,
+        ),
     };
     ui.horizontal_wrapped(|ui| {
         let glyph = if color == DARK.warn {

@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! The toolbar, the function heading, analysis controls and the centre
 //! shown before a function is open: the file summary, the loading line and
 //! the failure panel for a file the engine cannot analyze.
@@ -66,9 +67,12 @@ fn totals_tip([complete, partial, unsupported, failed]: [u64; 4]) -> String {
 /// budget · …".
 pub(crate) fn finished_text(reason: &str, totals: Option<[u64; 4]>) -> String {
     let mut text = match reason {
-        "finished" => "Analyzed".to_owned(),
-        "cancelled" | "canceled" => "Analysis canceled".to_owned(),
-        other => format!("Analysis paused · {}", other.replace('_', " ")),
+        "finished" => crate::i18n::tr("Analyzed").to_owned(),
+        "cancelled" | "canceled" => crate::i18n::tr("Analysis canceled").to_owned(),
+        other => crate::i18n::render(
+            "Analysis paused · {0}",
+            &[("0", format!("{}", other.replace('_', " ")))],
+        ),
     };
     if let Some(totals) = totals {
         text.push_str(" · ");
@@ -88,16 +92,19 @@ pub(crate) fn format_name(format: &str) -> String {
         "coff" => "COFF".to_owned(),
         "wasm" | "webassembly" => "WebAssembly".to_owned(),
         "dex" => "DEX".to_owned(),
-        "jvm" | "class" => "JVM class".to_owned(),
+        "jvm" | "class" => crate::i18n::tr("JVM class").to_owned(),
         _ => format.to_owned(),
     }
 }
 
 /// Progress of a running analysis: "12 of 133 functions".
 pub(crate) fn running_text(done: u64, total: u64) -> String {
-    format!(
-        "{} functions",
-        text::progress(done as usize, Some(total as usize))
+    crate::i18n::render(
+        "{0} functions",
+        &[(
+            "0",
+            format!("{}", text::progress(done as usize, Some(total as usize))),
+        )],
     )
 }
 
@@ -106,17 +113,17 @@ impl Tab {
     /// or `None` when they can.
     fn document_unavailable(&self) -> Option<&'static str> {
         if self.failed() {
-            return Some("Zword cannot analyze this file");
+            return Some(crate::i18n::tr("Zword cannot analyze this file"));
         }
         if self.binary_id().is_some() {
             return None;
         }
         if self.loading() || self.dormant.is_some() {
-            Some("The file is still opening")
+            Some(crate::i18n::tr("The file is still opening"))
         } else if self.session.attached {
-            Some("The session has no file open")
+            Some(crate::i18n::tr("The session has no file open"))
         } else {
-            Some("No file is open")
+            Some(crate::i18n::tr("No file is open"))
         }
     }
 
@@ -126,14 +133,14 @@ impl Tab {
             return Some(reason);
         }
         if self.analysis.is_some() {
-            return Some("Analysis is running");
+            return Some(crate::i18n::tr("Analysis is running"));
         }
         let finished = matches!(
             self.analysis_progress.as_ref().map(|p| &p.outcome),
             Some(Outcome::Finished(reason)) if reason == "finished"
         );
         if finished && self.analysis_error.is_none() {
-            return Some("This file is analyzed");
+            return Some(crate::i18n::tr("This file is analyzed"));
         }
         None
     }
@@ -191,7 +198,7 @@ impl Tab {
                             .flatten()
                             .collect();
                         Ok(if parts.is_empty() {
-                            "Not reported".to_owned()
+                            crate::i18n::tr("Not reported").to_owned()
                         } else {
                             parts.join(" · ")
                         })
@@ -200,17 +207,20 @@ impl Tab {
         }
         let binary = self.state.binary.as_ref().expect("checked above");
         let format = match self.image_line.as_ref().map(|(_, result)| result) {
-            Some(Ok(line)) => Row::new("Format", line.clone()).tip("Observed by the engine"),
+            Some(Ok(line)) => Row::new(crate::i18n::tr("Format"), line.clone())
+                .tip(crate::i18n::tr("Observed by the engine")),
             Some(Err(error)) if !error.is_empty() => {
                 let error = text::error_text(error);
-                Row::new("Format", "Unavailable")
+                Row::new(crate::i18n::tr("Format"), crate::i18n::tr("Unavailable"))
                     .tip(error.detail.unwrap_or(error.message))
                     .tone(Tone::Muted)
             }
-            _ if self.image_remote.pending() => {
-                Row::new("Format", format!("Reading{}", text::ELLIPSIS)).tone(Tone::Muted)
-            }
-            _ => Row::new("Format", "—").tone(Tone::Muted),
+            _ if self.image_remote.pending() => Row::new(
+                crate::i18n::tr("Format"),
+                crate::i18n::render("Reading{0}", &[("0", format!("{}", text::ELLIPSIS))]),
+            )
+            .tone(Tone::Muted),
+            _ => Row::new(crate::i18n::tr("Format"), "—").tone(Tone::Muted),
         };
         rows.push(format);
         if !self.session.attached
@@ -218,13 +228,16 @@ impl Tab {
             && meta.is_file()
         {
             rows.push(
-                Row::new("Size", file_summary::size_label(meta.len()))
-                    .tip(binary.path.display().to_string()),
+                Row::new(
+                    crate::i18n::tr("Size"),
+                    file_summary::size_label(meta.len()),
+                )
+                .tip(binary.path.display().to_string()),
             );
         }
         let functions = if binary.loading {
             Row::new(
-                "Functions",
+                crate::i18n::tr("Functions"),
                 format!(
                     "Listing{} {}",
                     text::ELLIPSIS,
@@ -233,13 +246,13 @@ impl Tab {
             )
             .tone(Tone::Muted)
         } else if let Some(error) = &binary.error {
-            Row::new("Functions", "Not listed")
+            Row::new(crate::i18n::tr("Functions"), crate::i18n::tr("Not listed"))
                 .tip(file_summary::failure_reason(error))
                 .tone(Tone::Bad)
         } else {
             let count = binary.total.unwrap_or(binary.functions.len());
             let mut row = Row::new(
-                "Functions",
+                crate::i18n::tr("Functions"),
                 format!(
                     "{} · {}",
                     text::counted(count, "function", "functions"),
@@ -260,14 +273,21 @@ impl Tab {
         };
         rows.push(functions);
         let (analysis, tone) = self.analysis_line();
-        rows.push(Row::new("Analysis", analysis).tone(tone));
+        rows.push(Row::new(crate::i18n::tr("Analysis"), analysis).tone(tone));
         rows.push(match self.agents_here {
-            0 => Row::new("Agents", "None on this file").tone(Tone::Muted),
-            n => Row::new("Agents", text::counted(n, "agent", "agents")),
+            0 => Row::new(
+                crate::i18n::tr("Agents"),
+                crate::i18n::tr("None on this file"),
+            )
+            .tone(Tone::Muted),
+            n => Row::new(
+                crate::i18n::tr("Agents"),
+                text::counted(n, "agent", "agents"),
+            ),
         });
         if let Some(id) = &binary.binary_id {
             rows.push(
-                Row::new("Binary ID", id.clone())
+                Row::new(crate::i18n::tr("Binary ID"), id.clone())
                     .tip(id.clone())
                     .tone(Tone::Muted)
                     .mono(),
@@ -283,25 +303,34 @@ impl Tab {
         if self.analysis.is_some() {
             return match self.analysis_progress.as_ref().and_then(|p| p.counts) {
                 Some((done, total)) => (
-                    format!("Analyzing · {}", running_text(done, total)),
+                    crate::i18n::render(
+                        "Analyzing · {0}",
+                        &[("0", format!("{}", running_text(done, total)))],
+                    ),
                     Tone::Normal,
                 ),
                 None => (
-                    format!("Preparing analysis{}", text::ELLIPSIS),
+                    crate::i18n::render(
+                        "Preparing analysis{0}",
+                        &[("0", format!("{}", text::ELLIPSIS))],
+                    ),
                     Tone::Normal,
                 ),
             };
         }
         if let Some(message) = &self.analysis_error {
             return (
-                format!("Failed · {}", text::error_text(message).message),
+                crate::i18n::render(
+                    "Failed · {0}",
+                    &[("0", format!("{}", text::error_text(message).message))],
+                ),
                 Tone::Bad,
             );
         }
         let Some(progress) = &self.analysis_progress else {
             return match &self.session.analysis_label {
                 Some(label) => (text::sentence_case(label), Tone::Normal),
-                None => ("Not analyzed".to_owned(), Tone::Muted),
+                None => (crate::i18n::tr("Not analyzed").to_owned(), Tone::Muted),
             };
         };
         match &progress.outcome {
@@ -314,24 +343,39 @@ impl Tab {
                 },
             ),
             Outcome::Failed(message) => (
-                format!("Failed · {}", text::error_text(message).message),
+                crate::i18n::render(
+                    "Failed · {0}",
+                    &[("0", format!("{}", text::error_text(message).message))],
+                ),
                 Tone::Bad,
             ),
-            Outcome::Running => ("Analyzing".to_owned(), Tone::Normal),
+            Outcome::Running => (crate::i18n::tr("Analyzing").to_owned(), Tone::Normal),
         }
     }
 
     pub(super) fn analysis_controls(&mut self, ui: &mut Ui) {
         if let Some(task) = &self.analysis {
-            let stopping = self.analysis_cancelling.then_some("Stopping analysis");
-            if widgets::action_with_hint(ui, labels::CANCEL_ANALYSIS, None, stopping).clicked() {
+            let stopping = self
+                .analysis_cancelling
+                .then_some(crate::i18n::tr("Stopping analysis"));
+            if widgets::action_with_hint(
+                ui,
+                crate::i18n::tr(labels::CANCEL_ANALYSIS),
+                None,
+                stopping,
+            )
+            .clicked()
+            {
                 self.analysis_cancelling = true;
                 task.cancel();
             }
             let progress = self.analysis_progress.as_ref();
             if let Some((done, total)) = progress.and_then(|p| p.counts) {
                 let words = if self.analysis_cancelling {
-                    format!("Stopping analysis{}", text::ELLIPSIS)
+                    crate::i18n::render(
+                        "Stopping analysis{0}",
+                        &[("0", format!("{}", text::ELLIPSIS))],
+                    )
                 } else {
                     running_text(done, total)
                 };
@@ -344,17 +388,23 @@ impl Tab {
                     bar.on_hover_text(totals_tip(totals));
                 }
                 if let Some(rate) = self.analysis_rate.per_second {
-                    ui.label(text::caption(format!(
-                        "{} functions/s",
-                        text::grouped(rate)
+                    ui.label(text::caption(crate::i18n::render(
+                        "{0} functions/s",
+                        &[("0", format!("{}", text::grouped(rate)))],
                     )));
                 }
             } else {
                 ui.add(egui::Spinner::new().size(tokens::CAPTION));
                 ui.label(text::caption(if self.analysis_cancelling {
-                    format!("Stopping analysis{}", text::ELLIPSIS)
+                    crate::i18n::render(
+                        "Stopping analysis{0}",
+                        &[("0", format!("{}", text::ELLIPSIS))],
+                    )
                 } else {
-                    format!("Preparing analysis{}", text::ELLIPSIS)
+                    crate::i18n::render(
+                        "Preparing analysis{0}",
+                        &[("0", format!("{}", text::ELLIPSIS))],
+                    )
                 }));
             }
             return;
@@ -373,9 +423,9 @@ impl Tab {
             return;
         }
         let label = match outcome {
-            Some(_) => labels::RESUME_ANALYSIS,
-            None if self.analysis_error.is_some() => labels::RETRY_ANALYSIS,
-            None => labels::ANALYZE,
+            Some(_) => crate::i18n::tr(labels::RESUME_ANALYSIS),
+            None if self.analysis_error.is_some() => crate::i18n::tr(labels::RETRY_ANALYSIS),
+            None => crate::i18n::tr(labels::ANALYZE),
         };
         let reason = self.analyze_unavailable();
         if widgets::action_with_hint(ui, label, None, reason).clicked() && self.can_analyze() {
@@ -383,11 +433,17 @@ impl Tab {
         }
         let failed = |ui: &mut Ui, message: &str| {
             let error = text::error_text(message);
-            ui.label(text::caption(format!("{} Analysis failed", text::BAD_GLYPH)).color(DARK.bad))
-                .on_hover_text(match error.detail {
-                    Some(detail) => format!("{}\n{detail}", error.message),
-                    None => error.message,
-                });
+            ui.label(
+                text::caption(crate::i18n::render(
+                    "{0} Analysis failed",
+                    &[("0", format!("{}", text::BAD_GLYPH))],
+                ))
+                .color(DARK.bad),
+            )
+            .on_hover_text(match error.detail {
+                Some(detail) => format!("{}\n{detail}", error.message),
+                None => error.message,
+            });
         };
         if let Some(message) = &self.analysis_error {
             failed(ui, message);
@@ -410,13 +466,19 @@ impl Tab {
         self.history_arrow(ui, true);
         self.history_arrow(ui, false);
         let document = self.document_unavailable();
-        if widgets::action_with_hint(ui, labels::GO_TO, Some(shortcuts::GO_TO), document).clicked()
+        if widgets::action_with_hint(
+            ui,
+            crate::i18n::tr(labels::GO_TO),
+            Some(shortcuts::GO_TO),
+            document,
+        )
+        .clicked()
         {
             self.open_go_to();
         }
         if widgets::action_with_hint(
             ui,
-            labels::QUICK_OPEN,
+            crate::i18n::tr(labels::QUICK_OPEN),
             Some(shortcuts::QUICK_OPEN),
             document,
         )
@@ -441,18 +503,18 @@ impl Tab {
         let (arrow, label, shortcut, reason, list) = if back {
             (
                 widgets::Arrow::Back,
-                labels::BACK,
+                crate::i18n::tr(labels::BACK),
                 shortcuts::back(mac),
-                "No earlier place in this tab",
-                "Back History",
+                crate::i18n::tr("No earlier place in this tab"),
+                crate::i18n::tr("Back History"),
             )
         } else {
             (
                 widgets::Arrow::Forward,
-                labels::FORWARD,
+                crate::i18n::tr(labels::FORWARD),
                 shortcuts::forward(mac),
-                "No later place in this tab",
-                "Forward History",
+                crate::i18n::tr("No later place in this tab"),
+                crate::i18n::tr("Forward History"),
             )
         };
         let count = self.history_len(back);
@@ -487,7 +549,10 @@ impl Tab {
     /// waiting for its artifact, or a file the engine cannot analyze.
     pub(super) fn placeholder(&mut self, ui: &mut Ui) {
         if self.dormant.is_some() {
-            file_summary::loading(ui, &format!("Opening{}", text::ELLIPSIS));
+            file_summary::loading(
+                ui,
+                &crate::i18n::render("Opening{0}", &[("0", format!("{}", text::ELLIPSIS))]),
+            );
             return;
         }
         if self
@@ -496,7 +561,13 @@ impl Tab {
             .as_ref()
             .is_some_and(|binary| binary.loading)
         {
-            file_summary::loading(ui, &format!("Listing functions{}", text::ELLIPSIS));
+            file_summary::loading(
+                ui,
+                &crate::i18n::render(
+                    "Listing functions{0}",
+                    &[("0", format!("{}", text::ELLIPSIS))],
+                ),
+            );
             return;
         }
         if let Some(raw) = self.state.binary.as_ref().and_then(|b| b.error.clone()) {
@@ -517,9 +588,9 @@ impl Tab {
             .inner_margin(egui::Margin::same(tokens::S6 as i8))
             .show(ui, |ui| {
                 ui.label(text::caption(if self.session.attached {
-                    "Could not attach to the local session"
+                    crate::i18n::tr("Could not attach to the local session")
                 } else {
-                    "Nothing open in this tab"
+                    crate::i18n::tr("Nothing open in this tab")
                 }));
             });
     }
@@ -533,11 +604,13 @@ impl Tab {
             .map(|binary| binary.path.clone())
             .filter(|_| !self.session.attached);
         let bytes_disabled = match &path {
-            None => Some("This session's file is not on this computer"),
+            None => Some(crate::i18n::tr(
+                "This session's file is not on this computer",
+            )),
             Some(path) => match std::fs::metadata(path) {
-                Ok(meta) if meta.len() == 0 => Some("The file is empty"),
+                Ok(meta) if meta.len() == 0 => Some(crate::i18n::tr("The file is empty")),
                 Ok(meta) if meta.is_file() => None,
-                _ => Some("The file could not be read"),
+                _ => Some(crate::i18n::tr("The file could not be read")),
             },
         };
         let bytes = self
@@ -625,25 +698,32 @@ impl Tab {
                 toolbar,
                 egui::Layout::right_to_left(egui::Align::Center),
                 |ui| {
-                    details = widgets::action_with_hint(ui, labels::DETAILS, None, None).clicked();
+                    details =
+                        widgets::action_with_hint(ui, crate::i18n::tr(labels::DETAILS), None, None)
+                            .clicked();
                     let response = widgets::action_with_hint(
                         ui,
-                        labels::ANNOTATE,
+                        crate::i18n::tr(labels::ANNOTATE),
                         None,
-                        annotating.then_some("The pseudocode is still loading"),
+                        annotating.then_some(crate::i18n::tr("The pseudocode is still loading")),
                     );
                     edit = response.clicked();
                     if let Some(comment) = comment {
                         response.on_hover_text(text::display_label(comment));
                     }
                     if self.session.id.is_some()
-                        && widgets::action_with_hint(ui, labels::ASK_AGENT, None, None)
-                            .on_hover_text("Copy a prompt about this function")
-                            .clicked()
+                        && widgets::action_with_hint(
+                            ui,
+                            crate::i18n::tr(labels::ASK_AGENT),
+                            None,
+                            None,
+                        )
+                        .on_hover_text(crate::i18n::tr("Copy a prompt about this function"))
+                        .clicked()
                         && let Some(prompt) = self.ask_agent_prompt()
                     {
                         ui.ctx().copy_text(prompt);
-                        widgets::flash(ui.ctx(), "Prompt copied");
+                        widgets::flash(ui.ctx(), crate::i18n::tr("Prompt copied"));
                     }
                     ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                         let display = text::display_label(annotated_name.unwrap_or(&name));
@@ -675,14 +755,14 @@ impl Tab {
                 if let Some(revert) = &self.session.annotation_revert
                     && revert.selection == view.selection
                 {
-                    ui.label(text::caption("Agent edit"))
+                    ui.label(text::caption(crate::i18n::tr("Agent edit")))
                         .on_hover_text(format!("Annotation revision {}", revert.revision));
                     revert_requested = ui
                         .add_enabled(
                             self.can_restore_previous(),
-                            widgets::small_action(labels::RESTORE_PREVIOUS),
+                            widgets::small_action(crate::i18n::tr(labels::RESTORE_PREVIOUS)),
                         )
-                        .on_disabled_hover_text("Finish the open annotation first")
+                        .on_disabled_hover_text(crate::i18n::tr("Finish the open annotation first"))
                         .clicked();
                 }
             });

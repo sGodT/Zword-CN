@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! The declaration editor: C for structs, unions, enums and typedefs,
 //! laid out live for the binary's ABI with `define_types` and `check`
 //! (nothing stored), then stored with Save.
@@ -307,12 +308,9 @@ impl TypeEditor {
             }
             self.save_error = match reply.status {
                 DefineStatus::Rejected if reply.blocked() => None,
-                _ => Some(
-                    reply
-                        .message
-                        .clone()
-                        .unwrap_or_else(|| "The server did not store the types.".into()),
-                ),
+                _ => Some(reply.message.clone().unwrap_or_else(|| {
+                    crate::i18n::tr("The server did not store the types.").into()
+                })),
             };
             // The errors show as the layout of this text.
             self.checked = Some((self.key(), Ok(reply.clone())));
@@ -320,7 +318,7 @@ impl TypeEditor {
         }
         let names: Vec<String> = reply.types.iter().map(TypeLayout::title).collect();
         let what = match names.as_slice() {
-            [] => "the types".to_owned(),
+            [] => crate::i18n::tr("the types").to_owned(),
             [one] => one.clone(),
             [first, rest @ ..] => format!(
                 "{first} and {}",
@@ -328,11 +326,11 @@ impl TypeEditor {
             ),
         };
         let verb = if reply.status == DefineStatus::Unchanged {
-            "Kept"
+            crate::i18n::tr("Kept")
         } else if matches!(self.mode, Some(EditorMode::Edit { .. })) || self.ask_replace {
-            "Replaced"
+            crate::i18n::tr("Replaced")
         } else {
-            "Defined"
+            crate::i18n::tr("Defined")
         };
         let mut steps: Vec<TypeStep> = saved.define.steps;
         let mut revision = saved.define.revision;
@@ -366,8 +364,10 @@ impl TypeEditor {
             warning = Some(format!("{} was not set to {ty}: {message}", target.shown()));
         }
         if reply.skipped_layouts > 0 {
-            let unreadable =
-                crate::mcp::tools::malformed_rows(reply.skipped_layouts, "type layout");
+            let unreadable = crate::mcp::tools::malformed_rows(
+                reply.skipped_layouts,
+                crate::i18n::tr("type layout"),
+            );
             warning = Some(match warning {
                 Some(other) => format!("{unreadable} {other}"),
                 None => unreadable,
@@ -388,7 +388,7 @@ impl TypeEditor {
     fn title(&self) -> String {
         match &self.mode {
             Some(EditorMode::Edit { kind, name }) => format!("Edit {} {name}", kind.label()),
-            _ => "New Type".to_owned(),
+            _ => crate::i18n::tr("New Type").to_owned(),
         }
     }
 
@@ -435,7 +435,11 @@ impl TypeEditor {
                     && self.error().is_none()
                     && laid_out
                     && (!refused || self.replacing());
-                let primary = if self.ask_replace { "Replace" } else { "Save" };
+                let primary = if self.ask_replace {
+                    crate::i18n::tr("Replace")
+                } else {
+                    crate::i18n::tr("Save")
+                };
                 // The layout scrolls in what the foot (the apply option and
                 // the buttons) leaves.
                 let buttons_height =
@@ -463,10 +467,18 @@ impl TypeEditor {
                 // The declaration stays in view while the foot asks whether
                 // to discard it.
                 if self.confirm_discard {
-                    ui.label(text::ui("Discard the unsaved declaration?").color(DARK.text));
+                    ui.label(
+                        text::ui(crate::i18n::tr("Discard the unsaved declaration?"))
+                            .color(DARK.text),
+                    );
                     let pressed = ui.scope(|ui| {
                         ui.set_max_height(buttons_height);
-                        widgets::dialog_buttons(ui, "Keep Editing", "Discard", true)
+                        widgets::dialog_buttons(
+                            ui,
+                            crate::i18n::tr("Keep Editing"),
+                            crate::i18n::tr("Discard"),
+                            true,
+                        )
                     });
                     match pressed.inner {
                         Some(widgets::DialogButton::Primary) => close = true,
@@ -477,7 +489,7 @@ impl TypeEditor {
                 }
                 let buttons = ui.scope(|ui| {
                     ui.set_max_height(buttons_height);
-                    widgets::dialog_buttons(ui, "Cancel", primary, can)
+                    widgets::dialog_buttons(ui, crate::i18n::tr("Cancel"), primary, can)
                 });
                 match buttons
                     .inner
@@ -588,7 +600,8 @@ impl TypeEditor {
         {
             _ if self.text.trim().is_empty() => {
                 ui.label(
-                    text::caption("Write a struct, union, enum or typedef.").color(DARK.text_muted),
+                    text::caption(crate::i18n::tr("Write a struct, union, enum or typedef."))
+                        .color(DARK.text_muted),
                 );
             }
             Some((_, Err(message))) => {
@@ -602,7 +615,7 @@ impl TypeEditor {
                             egui::Label::new(text::caption(line).color(DARK.bad))
                                 .sense(egui::Sense::click()),
                         )
-                        .on_hover_text("Click to put the cursor there");
+                        .on_hover_text(crate::i18n::tr("Click to put the cursor there"));
                     if response.clicked() {
                         jump = error.char_index(&self.text);
                     }
@@ -631,7 +644,10 @@ impl TypeEditor {
                     ui.horizontal(|ui| {
                         let mut replace = self.ask_replace;
                         if ui
-                            .checkbox(&mut replace, text::caption("Replace the stored definition"))
+                            .checkbox(
+                                &mut replace,
+                                text::caption(crate::i18n::tr("Replace the stored definition")),
+                            )
                             .changed()
                         {
                             self.ask_replace = replace;
@@ -641,7 +657,7 @@ impl TypeEditor {
                 if !reply.prototypes.is_empty() || !reply.variables.is_empty() {
                     ui.label(
                         text::caption(
-                            "Prototypes and variables are checked, not stored: apply them with Set Type… (Y).",
+                            crate::i18n::tr("Prototypes and variables are checked, not stored: apply them with Set Type… (Y)."),
                         )
                         .color(DARK.text_muted),
                     );
@@ -665,9 +681,9 @@ impl TypeEditor {
             ui.horizontal(|ui| {
                 ui.spinner();
                 ui.label(text::caption(if self.saving {
-                    "Saving…"
+                    crate::i18n::tr("Saving…")
                 } else {
-                    "Laying out…"
+                    crate::i18n::tr("Laying out…")
                 }));
             });
         }
@@ -715,7 +731,10 @@ impl TypeEditor {
             }
         }
         if stale && !reply.types.is_empty() {
-            ui.label(text::caption("Laid out before the last change.").color(DARK.text_weak));
+            ui.label(
+                text::caption(crate::i18n::tr("Laid out before the last change."))
+                    .color(DARK.text_weak),
+            );
         }
     }
 }
@@ -755,7 +774,12 @@ fn field_table(ui: &mut Ui, index: usize, layout: &TypeLayout) {
         .num_columns(4)
         .spacing([tokens::S5, tokens::S1])
         .show(ui, |ui| {
-            for header in ["Offset", "Size", "Name", "Type"] {
+            for header in [
+                crate::i18n::tr("Offset"),
+                crate::i18n::tr("Size"),
+                crate::i18n::tr("Name"),
+                crate::i18n::tr("Type"),
+            ] {
                 ui.label(text::caption(header).color(DARK.text_muted));
             }
             ui.end_row();
@@ -798,7 +822,7 @@ fn enum_table(ui: &mut Ui, index: usize, layout: &TypeLayout) {
         .num_columns(2)
         .spacing([tokens::S5, tokens::S1])
         .show(ui, |ui| {
-            for header in ["Name", "Value"] {
+            for header in [crate::i18n::tr("Name"), crate::i18n::tr("Value")] {
                 ui.label(text::caption(header).color(DARK.text_muted));
             }
             ui.end_row();

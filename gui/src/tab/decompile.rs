@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! IDA's F5 and Tab.
 //!
 //! F5 (Decompile) opens the pseudocode of the function holding the
@@ -95,7 +96,10 @@ impl Tab {
     /// pseudocode of the function at the cursor.
     pub(crate) fn decompile(&mut self, ctx: &egui::Context) {
         if self.binary_id().is_none() {
-            widgets::flash(ctx, "Open a binary to decompile its functions");
+            widgets::flash(
+                ctx,
+                crate::i18n::tr("Open a binary to decompile its functions"),
+            );
             return;
         }
         if self.pseudocode_has_keys() && self.state.view.is_some() {
@@ -111,7 +115,7 @@ impl Tab {
             Some(address) => self.decompile_at(ctx, address),
             None => widgets::flash(
                 ctx,
-                "Put the cursor on an address to decompile its function",
+                crate::i18n::tr("Put the cursor on an address to decompile its function"),
             ),
         }
     }
@@ -209,7 +213,10 @@ impl Tab {
             self.nav.decompile.after_follow = None;
             let now = self.current_location();
             if now == before {
-                widgets::flash(ctx, "Select a row to decompile its function");
+                widgets::flash(
+                    ctx,
+                    crate::i18n::tr("Select a row to decompile its function"),
+                );
             } else {
                 let address = match now.instruction {
                     Some(
@@ -257,7 +264,7 @@ impl Tab {
         if self.state.view.is_none() {
             widgets::flash(
                 ctx,
-                "Open a function to switch between its disassembly and pseudocode",
+                crate::i18n::tr("Open a function to switch between its disassembly and pseudocode"),
             );
             return;
         }

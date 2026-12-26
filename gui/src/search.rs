@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! Search the open binary for bytes, constants or instructions.
 //!
 //! Byte patterns go to `search_bytes` (hex with `??` wildcards), constants
@@ -44,9 +45,9 @@ impl Kind {
 
     pub fn label(self) -> &'static str {
         match self {
-            Kind::Bytes => "Bytes",
-            Kind::Constants => "Constants",
-            Kind::Instructions => "Instructions",
+            Kind::Bytes => crate::i18n::tr("Bytes"),
+            Kind::Constants => crate::i18n::tr("Constants"),
+            Kind::Instructions => crate::i18n::tr("Instructions"),
         }
     }
 
@@ -60,9 +61,9 @@ impl Kind {
 
     fn hint(self) -> &'static str {
         match self {
-            Kind::Bytes => "Hex bytes, ?? for any byte: 48 8b ?? 24",
-            Kind::Constants => "Value (0x68, 104) or name (crc32, sha256_k)",
-            Kind::Instructions => "Pattern: bl ->malloc; mov r64, imm",
+            Kind::Bytes => crate::i18n::tr("Hex bytes, ?? for any byte: 48 8b ?? 24"),
+            Kind::Constants => crate::i18n::tr("Value (0x68, 104) or name (crc32, sha256_k)"),
+            Kind::Instructions => crate::i18n::tr("Pattern: bl ->malloc; mov r64, imm"),
         }
     }
 }
@@ -403,7 +404,7 @@ impl Search {
         binary: Option<(u64, &str)>,
     ) -> Option<Action> {
         let Some((generation, binary_id)) = binary else {
-            widgets::empty_state(ui, "Open a binary to search it.", None);
+            widgets::empty_state(ui, crate::i18n::tr("Open a binary to search it."), None);
             return None;
         };
         self.select_binary(generation, binary_id);
@@ -432,8 +433,10 @@ impl Search {
                     "\u{201c}{typed}\u{201d} is not a byte pattern."
                 )));
                 instead = ui
-                    .add(widgets::small_action("Search as Instruction"))
-                    .on_hover_text("Search for it as an instruction pattern")
+                    .add(widgets::small_action(crate::i18n::tr(
+                        "Search as Instruction",
+                    )))
+                    .on_hover_text(crate::i18n::tr("Search for it as an instruction pattern"))
                     .clicked();
             });
             if instead {
@@ -465,8 +468,10 @@ impl Search {
         if let Some(error) = &mode.error {
             ui.horizontal(|ui| {
                 crate::overview::error_line(ui, error);
-                retry =
-                    mode.next_cursor.is_some() && ui.add(widgets::small_action("Retry")).clicked();
+                retry = mode.next_cursor.is_some()
+                    && ui
+                        .add(widgets::small_action(crate::i18n::tr("Retry")))
+                        .clicked();
             });
         }
         if let Some(message) = &mode.message {
@@ -474,9 +479,11 @@ impl Search {
         }
         if mode.hits.is_empty() && mode.status.as_ref().is_some_and(Status::has_answer) {
             let note = if mode.total_at_least || mode.status != Some(Status::Complete) {
-                "No hits in the part searched so far. This is not evidence of absence."
+                crate::i18n::tr(
+                    "No hits in the part searched so far. This is not evidence of absence.",
+                )
             } else {
-                "No hits."
+                crate::i18n::tr("No hits.")
             };
             widgets::empty_state(ui, note, None);
         }
@@ -559,7 +566,7 @@ fn query_field(ui: &mut Ui, query: &mut String, kind: Kind, focus: bool) -> bool
                 .set_char_range(Some(CCursorRange::select_all_str(query)));
             output.state.store(ui.ctx(), output.response.id);
         }
-        ui.add(widgets::action("Search")).clicked()
+        ui.add(widgets::action(crate::i18n::tr("Search"))).clicked()
             || output.response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))
     })
     .inner
@@ -617,11 +624,11 @@ enum HitColumn {
 impl HitColumn {
     fn header(self) -> (&'static str, bool) {
         match self {
-            HitColumn::Address => ("Address", false),
-            HitColumn::Bytes => ("Bytes", false),
-            HitColumn::Text => ("Match", false),
-            HitColumn::Function => ("Function", false),
-            HitColumn::Section => ("Section", false),
+            HitColumn::Address => (crate::i18n::tr("Address"), false),
+            HitColumn::Bytes => (crate::i18n::tr("Bytes"), false),
+            HitColumn::Text => (crate::i18n::tr("Match"), false),
+            HitColumn::Function => (crate::i18n::tr("Function"), false),
+            HitColumn::Section => (crate::i18n::tr("Section"), false),
         }
     }
 }
@@ -753,7 +760,9 @@ fn hit_cell(ui: &mut Ui, hit: &Hit, column: HitColumn, digits: usize, section_sh
                 (None, Some(offset)) => cell(
                     ui,
                     text::code_meta(text::offset(offset)).color(DARK.observed_bytes),
-                    Some("No address: the bytes are outside every mapped segment"),
+                    Some(crate::i18n::tr(
+                        "No address: the bytes are outside every mapped segment",
+                    )),
                 ),
                 (None, None) => return,
             };
@@ -787,7 +796,11 @@ fn hit_cell(ui: &mut Ui, hit: &Hit, column: HitColumn, digits: usize, section_sh
                     ("in ", fonts::caption(), DARK.text_muted),
                     (&text::addr(function), fonts::code_meta(), DARK.inferred),
                 ]);
-                cell(ui, job, Some("The function that holds it (inferred)"));
+                cell(
+                    ui,
+                    job,
+                    Some(crate::i18n::tr("The function that holds it (inferred)")),
+                );
             }
             (None, None) => {}
         },

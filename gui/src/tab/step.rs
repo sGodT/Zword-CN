@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! Static stepping: Step Into (F7) and Step Over (F8). Zword never runs
 //! the binary, so these move through the code, not through a process.
 //!
@@ -108,8 +109,11 @@ impl Picker {
     /// Here (never a guessed function). Made where `function` is open.
     pub(crate) fn define_function(address: u64, function: Option<u64>) -> Self {
         Self {
-            title: "No Function Here".into(),
-            note: Some(format!("{} is in no known function.", text::addr(address))),
+            title: crate::i18n::tr("No Function Here").into(),
+            note: Some(crate::i18n::render(
+                "{0} is in no known function.",
+                &[("0", format!("{}", text::addr(address)))],
+            )),
             choices: vec![Choice {
                 label: item_menu::ItemAction::DefineFunction.label().to_owned(),
                 detail: text::addr(address),
@@ -159,12 +163,14 @@ fn direct_target(instruction: &Instruction) -> Option<u64> {
 /// How a callee row is reached, as the picker says it.
 fn via_label(via: Option<&str>) -> &'static str {
     match via {
-        Some("call") => "direct call",
-        Some("tail_jump") => "tail call",
-        Some("conditional_branch") => "conditional branch",
-        Some("call_through_slot") | Some("jump_through_slot") => "through a pointer slot",
-        Some("objc_message_send") => "message send",
-        _ => "listed by the engine",
+        Some("call") => crate::i18n::tr("direct call"),
+        Some("tail_jump") => crate::i18n::tr("tail call"),
+        Some("conditional_branch") => crate::i18n::tr("conditional branch"),
+        Some("call_through_slot") | Some("jump_through_slot") => {
+            crate::i18n::tr("through a pointer slot")
+        }
+        Some("objc_message_send") => crate::i18n::tr("message send"),
+        _ => crate::i18n::tr("listed by the engine"),
     }
 }
 
@@ -229,7 +235,10 @@ impl Tab {
     /// it calls directly, else the picker asks which.
     pub(crate) fn step_into_from(&mut self, ctx: &egui::Context, from: StepFrom) {
         let Some(view) = self.state.view.as_ref() else {
-            widgets::flash(ctx, "Open a function to step into its calls");
+            widgets::flash(
+                ctx,
+                crate::i18n::tr("Open a function to step into its calls"),
+            );
             return;
         };
         match (from, view.selected_line, view.selected_instruction) {
@@ -238,7 +247,10 @@ impl Tab {
                 self.step_from_line(ctx, line, marked.as_deref());
             }
             (_, _, Some(site)) => self.step_from_site(ctx, site),
-            _ => widgets::flash(ctx, "Put the cursor on a call to step into it"),
+            _ => widgets::flash(
+                ctx,
+                crate::i18n::tr("Put the cursor on a call to step into it"),
+            ),
         }
     }
 
@@ -253,7 +265,7 @@ impl Tab {
             },
         };
         match step {
-            LineStep::NoCall => widgets::flash(ctx, "No call on this line"),
+            LineStep::NoCall => widgets::flash(ctx, crate::i18n::tr("No call on this line")),
             LineStep::Site(site) => self.step_from_site(ctx, site),
             LineStep::Pick(picker) => self.nav.step.picker = Some(picker),
         }
@@ -295,7 +307,10 @@ impl Tab {
                 let (label, kind) = match view.exact_instruction(site) {
                     Some(instruction) => match direct_target(instruction) {
                         Some(target) => (self.address_label(target), "call"),
-                        None => (instruction.text.trim().to_owned(), "indirect call"),
+                        None => (
+                            instruction.text.trim().to_owned(),
+                            crate::i18n::tr("indirect call"),
+                        ),
                     },
                     None => (text::addr(site), "call"),
                 };
@@ -307,7 +322,7 @@ impl Tab {
             })
             .collect();
         LineStep::Pick(Picker {
-            title: "Step Into Which Call?".into(),
+            title: crate::i18n::tr("Step Into Which Call?").into(),
             note: Some(format!("Line {} makes {} calls.", index + 1, sites.len())),
             choices,
             selected: 0,
@@ -322,7 +337,7 @@ impl Tab {
         };
         let Some(instruction) = view.exact_instruction(site).cloned() else {
             let why = if view.disasm_loading {
-                "The disassembly is still loading".to_owned()
+                crate::i18n::tr("The disassembly is still loading").to_owned()
             } else {
                 format!("The instruction at {} is not decoded", text::addr(site))
             };
@@ -476,7 +491,7 @@ impl Tab {
                     (Some(name), Some(library)) => format!("{name} ({library})"),
                     (Some(name), None) => name.clone(),
                     (None, _) => row.address.map_or_else(
-                        || "a pointer slot".to_owned(),
+                        || crate::i18n::tr("a pointer slot").to_owned(),
                         |slot| format!("the slot at {}", text::addr(slot)),
                     ),
                 }),
@@ -492,7 +507,10 @@ impl Tab {
                 ));
             }
             if partial {
-                notes.push("The engine's call index is partial: there may be others.".into());
+                notes.push(
+                    crate::i18n::tr("The engine's call index is partial: there may be others.")
+                        .into(),
+                );
             }
             self.nav.step.picker = Some(Picker {
                 title: format!("Step Into {call}"),
@@ -659,7 +677,10 @@ impl Tab {
                 let before = view.selected_instruction;
                 let last = view.instructions.last().map(|i| i.address);
                 if before.is_some() && before == last {
-                    widgets::flash(ctx, "This is the function's last instruction");
+                    widgets::flash(
+                        ctx,
+                        crate::i18n::tr("This is the function's last instruction"),
+                    );
                     return;
                 }
                 self.step_instruction(ctx, CursorKey::Down);
@@ -676,9 +697,12 @@ impl Tab {
                 match next {
                     Some(line) => self.cursor_to_line(ctx, line),
                     None if view.pseudocode_loading => {
-                        widgets::flash(ctx, "The pseudocode is still loading")
+                        widgets::flash(ctx, crate::i18n::tr("The pseudocode is still loading"))
                     }
-                    None => widgets::flash(ctx, "This is the function's last statement"),
+                    None => widgets::flash(
+                        ctx,
+                        crate::i18n::tr("This is the function's last statement"),
+                    ),
                 }
             }
         }

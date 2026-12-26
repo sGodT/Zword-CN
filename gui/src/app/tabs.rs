@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! The tab set: opening, showing, closing and releasing tabs, their
 //! groups, colors and pins, and what the strip and the Files sidebar show
 //! for them.
@@ -148,7 +149,10 @@ impl ZwordApp {
         restore: Option<Workspace>,
     ) -> bool {
         let Some(metadata) = std::fs::metadata(&path).ok().filter(|info| info.is_file()) else {
-            self.error(format!("{} is not a file", path.display()));
+            self.error(crate::i18n::render(
+                "{0} is not a file",
+                &[("0", format!("{}", path.display()))],
+            ));
             return false;
         };
         match self.server_settings() {
@@ -241,7 +245,7 @@ impl ZwordApp {
                 if let Some(binary) = &mut tab.state.binary {
                     binary.loading = false;
                     binary.error = Some(if found {
-                        "The file could not be opened.".into()
+                        crate::i18n::tr("The file could not be opened.").into()
                     } else {
                         format!(
                             "File not found: {}. It was moved or deleted since the tab was saved.",
@@ -321,7 +325,7 @@ impl ZwordApp {
 
     pub(super) fn attach(&mut self, id: String) {
         if !valid_session_id(&id) {
-            self.error("Invalid Zword session ID.");
+            self.error(crate::i18n::tr("Invalid Zword session ID."));
             return;
         }
         if let Some(index) = self

@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! The control-flow graph of the selected function: every saved block as a
 //! square card with its full text, in ranks, with edges coloured by what
 //! they are to their block.
@@ -156,7 +157,7 @@ pub fn show(
             .warnings
             .first()
             .map(String::as_str)
-            .unwrap_or("The saved graph has no blocks to display.");
+            .unwrap_or(crate::i18n::tr("The saved graph has no blocks to display."));
         widgets::empty_state(ui, message, None);
         return None;
     }
@@ -332,10 +333,9 @@ fn header(
                 // so their text shares a baseline.
                 ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(text::caption("Inferred").color(DARK.inferred))
+                    ui.label(text::caption(crate::i18n::tr("Inferred")).color(DARK.inferred))
                         .on_hover_text(
-                            "Control flow is inferred. Block addresses and \
-                             instructions are observed, from the saved graph.",
+                            crate::i18n::tr("Control flow is inferred. Block addresses and instructions are observed, from the saved graph."),
                         );
                     if graph.status != Status::Missing {
                         status_badge(ui, &graph.status);
@@ -363,11 +363,11 @@ fn header(
                     if layout.outside > 0 {
                         ui.label(text::caption(text::counted(
                             layout.outside,
-                            "external link",
-                            "external links",
+                            crate::i18n::tr("external link"),
+                            crate::i18n::tr("external links"),
                         )))
                         .on_hover_text(
-                            "Successors outside this function's saved graph, such as tail jumps.",
+                            crate::i18n::tr("Successors outside this function's saved graph, such as tail jumps."),
                         );
                     }
                     if !graph.warnings.is_empty() {
@@ -378,15 +378,15 @@ fn header(
             |ui| {
                 ui.horizontal(|ui| {
                     let fit = ui
-                        .add(widgets::small_action("Fit"))
-                        .on_hover_text("Fit the whole graph to the canvas.")
+                        .add(widgets::small_action(crate::i18n::tr("Fit")))
+                        .on_hover_text(crate::i18n::tr("Fit the whole graph to the canvas."))
                         .clicked();
                     // The reset shows only away from full size, so the
                     // header never reads "100% 100%".
                     let actual_size = (zoom - 1.0).abs() > 0.005
                         && ui
                             .add(widgets::small_action("100%"))
-                            .on_hover_text("Show the code at its full size.")
+                            .on_hover_text(crate::i18n::tr("Show the code at its full size."))
                             .clicked();
                     ui.label(text::caption(zoom_label(zoom)))
                         .on_hover_text(zoom_hint(code_size * zoom));
@@ -438,9 +438,9 @@ fn warnings_label(ui: &mut Ui, graph: &GraphDocument, viewport: &mut GraphViewpo
             lines.push(&tail);
         }
         let action = if viewport.show_warnings {
-            "Click to hide the list."
+            crate::i18n::tr("Click to hide the list.")
         } else {
-            "Click to list them under the header."
+            crate::i18n::tr("Click to list them under the header.")
         };
         format!("{}\n\n{action}", lines.join("\n"))
     };
@@ -456,7 +456,11 @@ fn warnings_label(ui: &mut Ui, graph: &GraphDocument, viewport: &mut GraphViewpo
         WidgetInfo::labeled(
             Role::Button,
             true,
-            text::counted(count, "graph warning", "graph warnings"),
+            text::counted(
+                count,
+                crate::i18n::tr("graph warning"),
+                crate::i18n::tr("graph warnings"),
+            ),
         )
     });
     if response.clicked() {
@@ -465,7 +469,7 @@ fn warnings_label(ui: &mut Ui, graph: &GraphDocument, viewport: &mut GraphViewpo
 }
 
 fn status_badge(ui: &mut Ui, status: &Status) {
-    let label = text::sentence_case(status.label());
+    let label = text::sentence_case(crate::i18n::tr(status.label()));
     let label = if theme::status_warns(status) {
         format!("{} {label}", text::WARN_GLYPH)
     } else {
@@ -700,7 +704,12 @@ fn draw_card(
         DARK.observed,
     );
     if card.entry {
-        push(&mut title, "  Entry", &mono, DARK.text_muted);
+        push(
+            &mut title,
+            crate::i18n::tr("  Entry"),
+            &mono,
+            DARK.text_muted,
+        );
     }
     let galley = painter.layout_job(title);
     painter.galley(

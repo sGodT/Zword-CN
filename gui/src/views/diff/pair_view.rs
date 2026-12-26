@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! Display the paired pseudocode and its change markers.
 
 use super::*;
@@ -33,9 +34,21 @@ pub(super) fn code_facts(ui: &mut Ui, detail: &PairDetail) {
         shown.on_hover_text(format!("Changed blocks:\n{block_tip}"));
     }
     for (what, added, removed) in [
-        ("Calls", &code.calls_added, &code.calls_removed),
-        ("Strings", &code.strings_added, &code.strings_removed),
-        ("Constants", &code.constants_added, &code.constants_removed),
+        (
+            crate::i18n::tr("Calls"),
+            &code.calls_added,
+            &code.calls_removed,
+        ),
+        (
+            crate::i18n::tr("Strings"),
+            &code.strings_added,
+            &code.strings_removed,
+        ),
+        (
+            crate::i18n::tr("Constants"),
+            &code.constants_added,
+            &code.constants_removed,
+        ),
     ] {
         if added.total == 0 && removed.total == 0 {
             continue;
@@ -70,7 +83,7 @@ pub(super) fn code_facts(ui: &mut Ui, detail: &PairDetail) {
 pub(super) fn pseudocode_heading(ui: &mut Ui, detail: &PairDetail) {
     let lines = &detail.lines;
     ui.horizontal(|ui| {
-        let heading = widgets::subheader(ui, "Pseudocode");
+        let heading = widgets::subheader(ui, crate::i18n::tr("Pseudocode"));
         if let Some(normalised) = &detail.normalised {
             heading.on_hover_text(normalised);
         }
@@ -324,7 +337,13 @@ pub(super) fn diff_lines(
             ui.allocate_exact_size(vec2(ui.available_width(), tokens::ROW), Sense::hover());
         let half = rect.width() / 2.0;
         let painter = ui.painter();
-        for (index, (label, name)) in [("Old", names.0), ("New", names.1)].into_iter().enumerate() {
+        for (index, (label, name)) in [
+            (crate::i18n::tr("Old"), names.0),
+            (crate::i18n::tr("New"), names.1),
+        ]
+        .into_iter()
+        .enumerate()
+        {
             let left = rect.left() + half * index as f32 + tokens::S2;
             let galley = painter.layout_no_wrap(
                 format!("{label} · {name}"),

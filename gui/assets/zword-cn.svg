@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<title>Zword-CN · Community Edition</title>
+<defs>
+  <linearGradient id="base" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#18374d"/><stop offset="1" stop-color="#081523"/></linearGradient>
+  <linearGradient id="ink" x1="0" y1="0" x2=".6" y2="1"><stop stop-color="#e1fffa"/><stop offset="1" stop-color="#41dcc9"/></linearGradient>
+</defs>
+<rect x="7" y="7" width="242" height="242" rx="54" fill="url(#base)" stroke="#327580" stroke-width="6"/>
+<path d="M54 54H197V80L99 172H154L135 200H51V174L150 82H54Z" fill="url(#ink)"/>
+<path d="M54 105L74 123L54 141" fill="none" stroke="#8ca8bd" stroke-width="11" stroke-linejoin="round"/>
+<path d="M177 142H213M195 119V191M175 138V161H215V138Z" fill="none" stroke="#ffb76b" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

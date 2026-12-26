@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! Keyboard input and the document commands a tab runs.
 
 use super::*;
@@ -463,7 +464,11 @@ impl Tab {
             }
             Command::AskAgent => {
                 if let Some(prompt) = self.ask_agent_prompt() {
-                    select::copy_text(ctx, prompt, "Copied a prompt to paste into an agent".into());
+                    select::copy_text(
+                        ctx,
+                        prompt,
+                        crate::i18n::tr("Copied a prompt to paste into an agent").into(),
+                    );
                 }
             }
             Command::Annotate => self.open_annotation_editor(),
@@ -521,7 +526,7 @@ impl Tab {
                 if let Some(target) = self.cursor_line() {
                     self.item_action(ctx, ItemAction::CopyLine, target);
                 } else {
-                    crate::theme::widgets::flash(ctx, "Select a line to copy");
+                    crate::theme::widgets::flash(ctx, crate::i18n::tr("Select a line to copy"));
                 }
             }
             Command::CopyFunction => self.copy_function(ctx),
@@ -718,7 +723,10 @@ impl Tab {
             return;
         }
         let Some(target) = self.cursor_item() else {
-            crate::theme::widgets::flash(ctx, "Select a function or instruction first");
+            crate::theme::widgets::flash(
+                ctx,
+                crate::i18n::tr("Select a function or instruction first"),
+            );
             return;
         };
         match action {
@@ -739,7 +747,7 @@ impl Tab {
                 } => self.item_action(ctx, ItemAction::Follow, target),
                 _ => match self.cursor_branch() {
                     Some(address) => self.follow_address(address),
-                    None => widgets::flash(ctx, "Nothing to follow here"),
+                    None => widgets::flash(ctx, crate::i18n::tr("Nothing to follow here")),
                 },
             },
             other => self.item_action(ctx, other, target),
@@ -754,7 +762,7 @@ impl Tab {
         }
         match self.function_copy() {
             Some(copied) => select::copy_text(ctx, copied.text, copied.notice),
-            None => widgets::flash(ctx, "No code to copy yet"),
+            None => widgets::flash(ctx, crate::i18n::tr("No code to copy yet")),
         }
     }
 
@@ -787,10 +795,22 @@ impl Tab {
             .then(|| self.session_focus()?.lines)
             .flatten()
             .map_or_else(String::new, |lines| {
-                format!(", pseudocode lines {}–{}", lines.start + 1, lines.end)
+                crate::i18n::render(
+                    ", pseudocode lines {0}–{1}",
+                    &[
+                        ("0", format!("{}", lines.start + 1)),
+                        ("1", format!("{}", lines.end)),
+                    ],
+                )
             });
-        Some(format!(
-            "In Zword session {session}, explain binary {binary} at {address:#x}{lines}."
+        Some(crate::i18n::render(
+            "In Zword session {session}, explain binary {binary} at {address}{lines}.",
+            &[
+                ("session", format!("{session}")),
+                ("binary", format!("{binary}")),
+                ("address", format!("{address:#x}")),
+                ("lines", format!("{lines}")),
+            ],
         ))
     }
 }

@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! The facts card of a global: what the engine says of it (`resolve_data`)
 //! and how many references the index has (`xrefs`), each fact marked
 //! observed or inferred.
@@ -62,7 +63,7 @@ impl XrefCount {
     /// "3 references (2 read, 1 write)", "None found".
     pub fn label(&self) -> String {
         if self.total == 0 {
-            return "None found".to_owned();
+            return crate::i18n::tr("None found").to_owned();
         }
         let mut label = text::counted(self.total, "reference", "references");
         if self.more {
@@ -126,7 +127,8 @@ pub fn rows(facts: &GlobalFacts, xrefs: Option<&Result<XrefCount, String>>) -> V
                 Ok(XrefCount {
                     note: Some(note), ..
                 }) => note.clone(),
-                _ => "Sites are observed; that they refer to it is inferred".to_owned(),
+                _ => crate::i18n::tr("Sites are observed; that they refer to it is inferred")
+                    .to_owned(),
             }),
             code: false,
         });
@@ -149,7 +151,7 @@ pub fn text(
         Some(Ok(facts)) => {
             for row in rows(facts, xrefs) {
                 let basis = match row.basis {
-                    Some(Basis::Inferred) => " (inferred)",
+                    Some(Basis::Inferred) => crate::i18n::tr(" (inferred)"),
                     _ => "",
                 };
                 tip.push_str(&format!("\n{}: {}{basis}", row.label, row.value));
@@ -186,9 +188,9 @@ pub fn show(
         None => {
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label(text::caption(format!(
-                    "Reading what the engine knows{}",
-                    text::ELLIPSIS
+                ui.label(text::caption(crate::i18n::render(
+                    "Reading what the engine knows{0}",
+                    &[("0", format!("{}", text::ELLIPSIS))],
                 )));
             });
         }
@@ -207,7 +209,7 @@ pub fn show(
                 .iter()
                 .map(|row| measure(ui, row.label, fonts::caption()))
                 .fold(0.0, f32::max);
-            let basis = measure(ui, "Observed", fonts::caption());
+            let basis = measure(ui, crate::i18n::tr("Observed"), fonts::caption());
             let room = (CARD_WIDTH - labels - basis - 2.0 * tokens::S5).max(tokens::S6 * 4.0);
             let column = rows
                 .iter()
@@ -233,12 +235,12 @@ pub fn show(
                             ui.add(egui::Label::new(value.color(row.color)).truncate());
                         });
                         match row.basis {
-                            Some(Basis::Observed) => {
-                                ui.label(text::caption("Observed").color(DARK.observed))
-                            }
-                            Some(Basis::Inferred) => {
-                                ui.label(text::caption("Inferred").color(DARK.inferred))
-                            }
+                            Some(Basis::Observed) => ui.label(
+                                text::caption(crate::i18n::tr("Observed")).color(DARK.observed),
+                            ),
+                            Some(Basis::Inferred) => ui.label(
+                                text::caption(crate::i18n::tr("Inferred")).color(DARK.inferred),
+                            ),
                             None => ui.label(""),
                         };
                         ui.end_row();
@@ -459,7 +461,7 @@ fn read_card(
         read_xrefs(worker, binary_id, &XrefTarget::Address(address), 0, current)
             .map(|page| XrefCount::of(&page))
     } else {
-        Err("Stopped".to_owned())
+        Err(crate::i18n::tr("Stopped").to_owned())
     };
     Ok(Card { facts, xrefs })
 }

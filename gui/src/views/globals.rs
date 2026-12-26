@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! The Globals view: the globals the open function reads, writes or takes
 //! the address of (from its saved graph, `read_function_data_references`),
 //! and the data symbols of the symbol table with the globals given names
@@ -50,8 +51,8 @@ impl GlobalsMode {
 
     pub fn label(self) -> &'static str {
         match self {
-            GlobalsMode::Function => "Function",
-            GlobalsMode::Symbols => "Symbols",
+            GlobalsMode::Function => crate::i18n::tr("Function"),
+            GlobalsMode::Symbols => crate::i18n::tr("Symbols"),
         }
     }
 }
@@ -550,7 +551,7 @@ impl GlobalsView {
         gx: &GlobalsContext<'_>,
     ) -> Option<Action> {
         let Some((generation, binary_id)) = binary else {
-            empty_line(ui, "Open a binary to see its globals.");
+            empty_line(ui, crate::i18n::tr("Open a binary to see its globals."));
             return None;
         };
         let ctx = ui.ctx().clone();
@@ -630,10 +631,10 @@ impl GlobalsView {
                 };
                 let tip = match mode {
                     GlobalsMode::Function => {
-                        "Globals the open function reads, writes or takes the address of"
+                        crate::i18n::tr("Globals the open function reads, writes or takes the address of")
                     }
                     GlobalsMode::Symbols => {
-                        "Data symbols of the symbol table, and globals with saved names"
+                        crate::i18n::tr("Data symbols of the symbol table, and globals with saved names")
                     }
                 };
                 if widgets::sub_tab(ui, self.mode == mode, &label)
@@ -644,10 +645,9 @@ impl GlobalsView {
                 }
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.label(text::caption("Partly inferred").color(DARK.inferred))
+                ui.label(text::caption(crate::i18n::tr("Partly inferred")).color(DARK.inferred))
                     .on_hover_text(
-                        "Bytes, sections and symbols are read from the image. That a site \
-                         refers to a global, its kind and what a pointer points to are inferred.",
+                        crate::i18n::tr("Bytes, sections and symbols are read from the image. That a site refers to a global, its kind and what a pointer points to are inferred."),
                     );
                 if self.refs_remote.pending() || self.symbols_remote.pending() {
                     ui.spinner();
@@ -663,33 +663,44 @@ impl GlobalsView {
     fn function_table(&mut self, ui: &mut Ui, gx: &GlobalsContext<'_>) -> Option<Action> {
         let cx = gx.list;
         let Some((function, graph)) = gx.function else {
-            empty_line(ui, "Select a function to see the globals it uses.");
+            empty_line(
+                ui,
+                crate::i18n::tr("Select a function to see the globals it uses."),
+            );
             return None;
         };
         if graph.is_none() {
             empty_line(
                 ui,
-                "No saved graph for this function yet: its globals show once it is decompiled.",
+                crate::i18n::tr(
+                    "No saved graph for this function yet: its globals show once it is decompiled.",
+                ),
             );
             return None;
         }
         ui.horizontal(|ui| {
-            ui.label(text::caption("Used by").color(DARK.text_muted));
+            ui.label(text::caption(crate::i18n::tr("Used by")).color(DARK.text_muted));
             ui.label(text::code(function_name(cx, function, None)).color(DARK.code_text));
             if matches!(self.refs, Some(Ok(_))) {
                 let mut line = text::counted(self.used.len(), "global", "globals");
-                let mut tip = String::from("From the function's saved graph (inferred)");
+                let mut tip = String::from(crate::i18n::tr(
+                    "From the function's saved graph (inferred)",
+                ));
                 if self.code_left_out > 0 {
                     line.push_str(&format!(
                         " · {} not shown",
                         text::counted(self.code_left_out, "code address", "code addresses")
                     ));
-                    tip.push_str("\nAddresses inside functions are code, not globals");
+                    tip.push_str(crate::i18n::tr(
+                        "\nAddresses inside functions are code, not globals",
+                    ));
                 }
                 ui.label(text::caption(line)).on_hover_text(tip);
                 if matches!(&self.refs, Some(Ok(read)) if read.cut) {
                     ui.label(text::caption(format!("{} Cut", text::WARN_GLYPH)).color(DARK.warn))
-                        .on_hover_text("The function has more blocks than were read");
+                        .on_hover_text(crate::i18n::tr(
+                            "The function has more blocks than were read",
+                        ));
                 }
             }
         });
@@ -705,7 +716,9 @@ impl GlobalsView {
             Some(Ok(_)) if self.used.is_empty() => {
                 empty_line(
                     ui,
-                    "No global found. The engine reads static addresses only, so this is not evidence that the function uses none.",
+                    crate::i18n::tr(
+                        "No global found. The engine reads static addresses only, so this is not evidence that the function uses none.",
+                    ),
                 );
                 return None;
             }
@@ -724,16 +737,23 @@ impl GlobalsView {
         let widest = names.iter().map(|n| n.chars().count()).max().unwrap_or(8);
         let columns = [
             ListColumn::new(
-                "Address",
-                Col::fixed(measure.mono(digits).max(measure.caption(ui, "Address"))),
+                crate::i18n::tr("Address"),
+                Col::fixed(
+                    measure
+                        .mono(digits)
+                        .max(measure.caption(ui, crate::i18n::tr("Address"))),
+                ),
             ),
-            ListColumn::new("Name", Col::flex(measure.mono(widest), measure.mono(10))),
             ListColumn::new(
-                "Uses",
+                crate::i18n::tr("Name"),
+                Col::flex(measure.mono(widest), measure.mono(10)),
+            ),
+            ListColumn::new(
+                crate::i18n::tr("Uses"),
                 Col::fixed(
                     measure
                         .caption_widest(ui, accesses.iter().map(String::as_str))
-                        .max(measure.caption(ui, "Uses")),
+                        .max(measure.caption(ui, crate::i18n::tr("Uses"))),
                 )
                 .optional(1),
             ),
@@ -818,7 +838,7 @@ impl GlobalsView {
         ui.horizontal(|ui| {
             let output = egui::TextEdit::singleline(&mut self.filter)
                 .id(ui.make_persistent_id("globals_filter"))
-                .hint_text(text::caption("Filter globals"))
+                .hint_text(text::caption(crate::i18n::tr("Filter globals")))
                 .font(egui::TextStyle::Monospace)
                 .desired_width(ui.available_width())
                 .show(ui);
@@ -850,9 +870,13 @@ impl GlobalsView {
             let response = ui.label(text::caption(line));
             if cut {
                 ui.label(text::caption(format!("{} Cut", text::WARN_GLYPH)).color(DARK.warn))
-                    .on_hover_text("The symbol table has more pages than were read");
+                    .on_hover_text(crate::i18n::tr(
+                        "The symbol table has more pages than were read",
+                    ));
             }
-            response.on_hover_text("Data symbols are observed; saved names are annotations");
+            response.on_hover_text(crate::i18n::tr(
+                "Data symbols are observed; saved names are annotations",
+            ));
         });
         if shown.is_empty() {
             let message = empty_symbols(self.filter.trim());
@@ -869,28 +893,40 @@ impl GlobalsView {
             .iter()
             .map(|&i| match (&rows[i].section, rows[i].saved) {
                 (Some(section), _) => section.clone(),
-                (None, true) => "saved name".to_owned(),
+                (None, true) => crate::i18n::tr("saved name").to_owned(),
                 (None, false) => String::new(),
             })
             .collect();
         let columns = [
             ListColumn::new(
-                "Address",
-                Col::fixed(measure.mono(digits).max(measure.caption(ui, "Address"))),
+                crate::i18n::tr("Address"),
+                Col::fixed(
+                    measure
+                        .mono(digits)
+                        .max(measure.caption(ui, crate::i18n::tr("Address"))),
+                ),
             ),
-            ListColumn::new("Name", Col::flex(measure.mono(widest), measure.mono(10))),
             ListColumn::new(
-                "Section",
+                crate::i18n::tr("Name"),
+                Col::flex(measure.mono(widest), measure.mono(10)),
+            ),
+            ListColumn::new(
+                crate::i18n::tr("Section"),
                 Col::fixed(
                     measure
                         .caption_widest(ui, sections.iter().map(String::as_str))
-                        .max(measure.caption(ui, "Section")),
+                        .max(measure.caption(ui, crate::i18n::tr("Section"))),
                 )
                 .optional(2),
             ),
             ListColumn::new(
-                "Size",
-                Col::fixed(measure.mono(6).max(measure.caption(ui, "Size"))).optional(1),
+                crate::i18n::tr("Size"),
+                Col::fixed(
+                    measure
+                        .mono(6)
+                        .max(measure.caption(ui, crate::i18n::tr("Size"))),
+                )
+                .optional(1),
             )
             .numeric(),
         ];
@@ -931,7 +967,7 @@ impl GlobalsView {
                         Some(size) => crate::overview::right_cell(
                             ui,
                             text::code(size.to_string()).color(DARK.observed),
-                            Some("From the symbol table"),
+                            Some(crate::i18n::tr("From the symbol table")),
                         ),
                         None => cell(ui, text::caption(""), None),
                     },
@@ -1000,8 +1036,10 @@ impl GlobalsView {
         let Some(address) = self.selected else {
             ui.add_space(tokens::S2);
             ui.label(
-                text::caption("Select a global to see its section, size, type and value.")
-                    .color(DARK.text_muted),
+                text::caption(crate::i18n::tr(
+                    "Select a global to see its section, size, type and value.",
+                ))
+                .color(DARK.text_muted),
             );
             return None;
         };
@@ -1017,16 +1055,19 @@ impl GlobalsView {
             ui.label(text::code_meta(text::addr(address)).color(DARK.observed));
             ui.add_space(tokens::S2);
             if ui
-                .add(widgets::small_action("Rename…"))
-                .on_hover_text(hinted("Save a name for this global", ItemAction::Rename))
+                .add(widgets::small_action(crate::i18n::tr("Rename…")))
+                .on_hover_text(hinted(
+                    crate::i18n::tr("Save a name for this global"),
+                    ItemAction::Rename,
+                ))
                 .clicked()
             {
                 action = Some(Action::Item(ItemAction::Rename, target.clone()));
             }
             if ui
-                .add(widgets::small_action("Set Type…"))
+                .add(widgets::small_action(crate::i18n::tr("Set Type…")))
                 .on_hover_text(hinted(
-                    "Store a C type for this global",
+                    crate::i18n::tr("Store a C type for this global"),
                     ItemAction::SetType,
                 ))
                 .clicked()
@@ -1034,8 +1075,11 @@ impl GlobalsView {
                 action = Some(Action::Item(ItemAction::SetType, target.clone()));
             }
             if ui
-                .add(widgets::small_action("Xrefs"))
-                .on_hover_text(hinted("List its references", ItemAction::Xrefs))
+                .add(widgets::small_action(crate::i18n::tr("Xrefs")))
+                .on_hover_text(hinted(
+                    crate::i18n::tr("List its references"),
+                    ItemAction::Xrefs,
+                ))
                 .clicked()
             {
                 action = Some(Action::Xrefs(
@@ -1044,8 +1088,8 @@ impl GlobalsView {
                 ));
             }
             if ui
-                .add(widgets::small_action("Open in Hex"))
-                .on_hover_text("Show its bytes in the Hex view")
+                .add(widgets::small_action(crate::i18n::tr("Open in Hex")))
+                .on_hover_text(crate::i18n::tr("Show its bytes in the Hex view"))
                 .clicked()
             {
                 action = Some(Action::Item(ItemAction::OpenInHex, target.clone()));
@@ -1073,7 +1117,7 @@ impl GlobalsView {
             .iter()
             .map(|row| Measure::new(ui).caption(ui, row.label))
             .fold(0.0, f32::max);
-        let basis = Measure::new(ui).caption(ui, "Observed");
+        let basis = Measure::new(ui).caption(ui, crate::i18n::tr("Observed"));
         let value_width =
             (ui.available_width() - labels - basis - 2.0 * tokens::S5).max(tokens::S6 * 4.0);
         egui::Grid::new("globals_facts")
@@ -1095,20 +1139,18 @@ impl GlobalsView {
                         }
                     });
                     match row.basis {
-                        Some(Basis::Observed) => {
-                            ui.label(text::caption("Observed").color(DARK.observed))
-                        }
-                        Some(Basis::Inferred) => {
-                            ui.label(text::caption("Inferred").color(DARK.inferred))
-                        }
+                        Some(Basis::Observed) => ui
+                            .label(text::caption(crate::i18n::tr("Observed")).color(DARK.observed)),
+                        Some(Basis::Inferred) => ui
+                            .label(text::caption(crate::i18n::tr("Inferred")).color(DARK.inferred)),
                         None => ui.label(""),
                     };
                     ui.end_row();
                 }
                 // References, read from the reference index.
-                ui.label(text::caption("Xrefs").color(DARK.text_muted));
+                ui.label(text::caption(crate::i18n::tr("Xrefs")).color(DARK.text_muted));
                 let picked = self.uses_cell(ui, address, cx, value_width);
-                ui.label(text::caption("Inferred").color(DARK.inferred));
+                ui.label(text::caption(crate::i18n::tr("Inferred")).color(DARK.inferred));
                 ui.end_row();
                 if picked.is_some() {
                     action = picked;
@@ -1154,7 +1196,8 @@ impl GlobalsView {
                         .clone()
                         .or_else(|| page.note.clone())
                         .unwrap_or_else(|| {
-                            "None found; the index reads direct references only".into()
+                            crate::i18n::tr("None found; the index reads direct references only")
+                                .into()
                         });
                     ui.add(egui::Label::new(text::caption(note)).truncate());
                 }
@@ -1184,7 +1227,11 @@ impl GlobalsView {
                                 });
                             }
                         }
-                        if total > SHOWN_USES && ui.add(widgets::small_action("All…")).clicked() {
+                        if total > SHOWN_USES
+                            && ui
+                                .add(widgets::small_action(crate::i18n::tr("All…")))
+                                .clicked()
+                        {
                             action = Some(Action::Xrefs(XrefTarget::Address(address), None));
                         }
                     });
@@ -1261,21 +1308,25 @@ pub fn fact_rows(facts: &GlobalFacts) -> Vec<FactRow> {
     let mut rows = Vec::new();
     match facts.place() {
         Some(place) => {
-            let mut row = fact("Section", place, Some(Basis::Observed));
+            let mut row = fact(crate::i18n::tr("Section"), place, Some(Basis::Observed));
             let mut tip = Vec::new();
             if let (Some(segment), Some(_)) = (&facts.segment, &facts.section) {
                 tip.push(format!("Segment {segment}"));
             }
             match facts.writable {
-                Some(true) => tip.push("Writable".into()),
-                Some(false) => tip.push("Read-only".into()),
+                Some(true) => tip.push(crate::i18n::tr("Writable").into()),
+                Some(false) => tip.push(crate::i18n::tr("Read-only").into()),
                 None => {}
             }
             row.tip = (!tip.is_empty()).then(|| tip.join(" · "));
             rows.push(row);
         }
         None if facts.mapped == Some(false) => {
-            let mut row = prose(fact("Section", "Not mapped by any segment", None));
+            let mut row = prose(fact(
+                crate::i18n::tr("Section"),
+                crate::i18n::tr("Not mapped by any segment"),
+                None,
+            ));
             row.color = DARK.text_muted;
             rows.push(row);
         }
@@ -1283,7 +1334,7 @@ pub fn fact_rows(facts: &GlobalFacts) -> Vec<FactRow> {
     }
     let (size, why) = facts.size();
     let mut row = prose(fact(
-        "Size",
+        crate::i18n::tr("Size"),
         size,
         Some(if why.starts_with("Inferred") {
             Basis::Inferred
@@ -1310,43 +1361,55 @@ pub fn fact_rows(facts: &GlobalFacts) -> Vec<FactRow> {
                 .as_deref()
                 .is_some_and(|source| source.contains("debug"))
                 .then_some(Basis::Observed);
-            let mut row = fact("Type", &declared.c, basis);
+            let mut row = fact(crate::i18n::tr("Type"), &declared.c, basis);
             row.color = DARK.inferred_type;
             row.tip = Some(match declared.source.as_deref() {
                 Some("declared") | None => {
-                    "A stored type (Set Type…), not read from the file".to_owned()
+                    crate::i18n::tr("A stored type (Set Type…), not read from the file").to_owned()
                 }
                 Some(source) => format!("Declared by {source}"),
             });
             rows.push(row);
         }
         None => {
-            let mut row = prose(fact("Type", "None declared", None));
+            let mut row = prose(fact(
+                crate::i18n::tr("Type"),
+                crate::i18n::tr("None declared"),
+                None,
+            ));
             row.color = DARK.text_muted;
             row.tip = Some("No saved type or debug information gives its type".into());
             rows.push(row);
         }
     }
     if let Some(value) = &facts.value {
-        let mut row = fact("Value", value, Some(Basis::Inferred));
+        let mut row = fact(crate::i18n::tr("Value"), value, Some(Basis::Inferred));
         row.tip = Some(match &facts.value_basis {
             Some(basis) => {
                 format!("The bytes are read from the file; how they read is inferred: {basis}")
             }
-            None => "The bytes are read from the file; how they read is inferred".to_owned(),
+            None => crate::i18n::tr("The bytes are read from the file; how they read is inferred")
+                .to_owned(),
         });
         rows.push(row);
     }
     if let Some(bytes) = &facts.bytes {
-        let mut row = fact("Bytes", spaced_hex(bytes), Some(Basis::Observed));
+        let mut row = fact(
+            crate::i18n::tr("Bytes"),
+            spaced_hex(bytes),
+            Some(Basis::Observed),
+        );
         row.color = DARK.observed_bytes;
-        row.tip = facts
-            .file_offset
-            .map(|offset| format!("At file offset 0x{offset:x}"));
+        row.tip = facts.file_offset.map(|offset| {
+            crate::i18n::render(
+                "At file offset 0x{offset}",
+                &[("offset", format!("{offset:x}"))],
+            )
+        });
         rows.push(row);
     }
     if let Some(symbol) = facts.symbol_name() {
-        let mut row = fact("Symbol", symbol, Some(Basis::Observed));
+        let mut row = fact(crate::i18n::tr("Symbol"), symbol, Some(Basis::Observed));
         if let Some(library) = facts.symbol.as_ref().and_then(|s| s.library.clone()) {
             row.tip = Some(library);
         }
@@ -1354,7 +1417,7 @@ pub fn fact_rows(facts: &GlobalFacts) -> Vec<FactRow> {
     }
     if let Some(kind) = &facts.kind {
         rows.push(prose(fact(
-            "Kind",
+            crate::i18n::tr("Kind"),
             text::sentence_case(&kind.replace('_', " ")),
             Some(Basis::Inferred),
         )));
@@ -1381,7 +1444,7 @@ fn hinted(tip: &str, action: ItemAction) -> String {
 /// width (a long line must not widen a narrow inspector).
 fn empty_symbols(filter: &str) -> String {
     if filter.is_empty() {
-        "No data symbols or saved global names in the available results. Check the Function list for addresses used by code.".into()
+        crate::i18n::tr("No data symbols or saved global names in the available results. Check the Function list for addresses used by code.").into()
     } else {
         format!("No globals in the available results match \u{201c}{filter}\u{201d}.")
     }

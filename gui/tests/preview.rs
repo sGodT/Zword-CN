@@ -1,10 +1,18 @@
+// Modified for Zword-CN. Verify the community identity and retain upstream artwork checks.
 use zword_gui::paths::TITLE;
 
 #[test]
 fn preview_identity_and_user_instructions_match_the_release() {
-    assert_eq!(TITLE, "Zword 0.2.5 preview");
+    assert_eq!(TITLE, "Zword-CN 0.1.0 (Zword 0.2.5)");
     let readme = include_str!("../README.md");
-    for term in ["Windows", "macOS", "Linux", "--bin zword-mcp", "0.2.5"] {
+    for term in [
+        "Windows",
+        "macOS",
+        "Linux",
+        "--bin zword-mcp",
+        "0.2.5",
+        TITLE,
+    ] {
         assert!(readme.contains(term));
     }
     for text in [
@@ -24,6 +32,8 @@ fn artwork_has_no_manifest_and_the_logo_pixels_are_unchanged() {
         logo.as_slice(),
         include_bytes!("../assets/zword-window.png").as_slice(),
         include_bytes!("../assets/zword.ico").as_slice(),
+        include_bytes!("../assets/zword-cn.png").as_slice(),
+        include_bytes!("../assets/zword-cn.ico").as_slice(),
     ] {
         assert!(!bytes.windows(4).any(|w| matches!(w, b"caBX" | b"c2pa")));
     }

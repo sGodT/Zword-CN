@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! What the code pane shows before a function is selected, in the classic
 //! dense style, left-aligned under the pane's top edge:
 //!
@@ -180,13 +181,22 @@ pub const VIEW_BYTES_LIMIT: usize = 4096;
 /// file is only read, never run or parsed.
 pub fn read_file_bytes(path: &std::path::Path) -> Result<FileBytes, String> {
     use std::io::Read;
-    let file =
-        std::fs::File::open(path).map_err(|error| format!("Could not read the file: {error}"))?;
+    let file = std::fs::File::open(path).map_err(|error| {
+        crate::i18n::render(
+            "Could not read the file: {error}",
+            &[("error", format!("{error}"))],
+        )
+    })?;
     let total = file.metadata().map(|meta| meta.len()).unwrap_or_default();
     let mut bytes = Vec::with_capacity(VIEW_BYTES_LIMIT);
     file.take(VIEW_BYTES_LIMIT as u64)
         .read_to_end(&mut bytes)
-        .map_err(|error| format!("Could not read the file: {error}"))?;
+        .map_err(|error| {
+            crate::i18n::render(
+                "Could not read the file: {error}",
+                &[("error", format!("{error}"))],
+            )
+        })?;
     Ok(FileBytes { bytes, total })
 }
 
@@ -246,21 +256,21 @@ const CLOSE_TAB_KEY: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND
 pub fn failure_reason(raw: &str) -> String {
     let lower = raw.to_lowercase();
     if lower.contains("input is empty") || lower.contains("(0 bytes)") {
-        return "The file is empty.".to_owned();
+        return crate::i18n::tr("The file is empty.").to_owned();
     }
     if lower.contains("unrecognized input format") || lower.contains("unsupported format") {
-        return "Zword does not recognize this file's format. It reads ELF, PE, Mach-O, COFF, \
-                WebAssembly, JVM and DEX files and their containers."
+        return crate::i18n::tr("Zword does not recognize this file's format. It reads ELF, PE, Mach-O, COFF, WebAssembly, JVM and DEX files and their containers.")
             .to_owned();
     }
     if lower.contains("extends beyond the file")
         || lower.contains("truncated")
         || lower.contains("unexpected end")
     {
-        return "The file is cut short: its headers describe data past its end.".to_owned();
+        return crate::i18n::tr("The file is cut short: its headers describe data past its end.")
+            .to_owned();
     }
     if lower.contains("could not be opened") || lower.contains("no such file") {
-        return "The file could not be opened.".to_owned();
+        return crate::i18n::tr("The file could not be opened.").to_owned();
     }
     // Otherwise the engine's first sentence, without tool prefixes.
     let mut message = text::error_text(raw).message;
@@ -276,7 +286,7 @@ pub fn failure_reason(raw: &str) -> String {
         .trim_end();
     let mut sentence = first.trim_end_matches('.').to_owned();
     if sentence.is_empty() {
-        sentence = "The engine could not analyze this file".to_owned();
+        sentence = crate::i18n::tr("The engine could not analyze this file").to_owned();
     }
     sentence.push('.');
     sentence
@@ -291,14 +301,17 @@ pub fn failure(ui: &mut Ui, failure: &Failure) -> Option<FailureAction> {
         ui.horizontal(|ui| {
             ui.label(text::header(text::BAD_GLYPH).color(DARK.bad));
             ui.add(
-                egui::Label::new(text::header(format!("Cannot analyze {}", failure.file)))
-                    .truncate(),
+                egui::Label::new(text::header(crate::i18n::render(
+                    "Cannot analyze {0}",
+                    &[("0", format!("{}", failure.file))],
+                )))
+                .truncate(),
             );
         });
         ui.add_space(tokens::S2);
         ui.label(text::ui(failure_reason(failure.raw)));
         ui.add_space(tokens::S2);
-        egui::CollapsingHeader::new(text::subheader("Details"))
+        egui::CollapsingHeader::new(text::subheader(crate::i18n::tr("Details")))
             .id_salt("failure_detail")
             .default_open(false)
             .show(ui, |ui| {
@@ -310,9 +323,9 @@ pub fn failure(ui: &mut Ui, failure: &Failure) -> Option<FailureAction> {
             ui.add_space(-ui.spacing().button_padding.x);
             let showing = matches!(failure.bytes, Some(Ok(_)));
             let label = if showing {
-                labels::HIDE_BYTES
+                crate::i18n::tr(labels::HIDE_BYTES)
             } else {
-                labels::VIEW_BYTES
+                crate::i18n::tr(labels::VIEW_BYTES)
             };
             if widgets::action_with_hint(ui, label, None, failure.bytes_disabled).clicked() {
                 action = Some(if showing {
@@ -321,10 +334,18 @@ pub fn failure(ui: &mut Ui, failure: &Failure) -> Option<FailureAction> {
                     FailureAction::ViewBytes
                 });
             }
-            if widgets::action_with_hint(ui, labels::SHOW_LOG, None, None).clicked() {
+            if widgets::action_with_hint(ui, crate::i18n::tr(labels::SHOW_LOG), None, None)
+                .clicked()
+            {
                 action = Some(FailureAction::ShowLog);
             }
-            if widgets::action_with_hint(ui, labels::CLOSE_TAB, Some(CLOSE_TAB_KEY), None).clicked()
+            if widgets::action_with_hint(
+                ui,
+                crate::i18n::tr(labels::CLOSE_TAB),
+                Some(CLOSE_TAB_KEY),
+                None,
+            )
+            .clicked()
             {
                 action = Some(FailureAction::CloseTab);
             }

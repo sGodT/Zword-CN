@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! Resolve and rank local matches, then merge remote search results.
 
 use super::*;
@@ -96,7 +97,10 @@ fn goal_hit(goal: &Goal, functions: &[FunctionRow], macho: bool) -> Hit {
         Some((named, kind)) if *kind != HitKind::Function => (named.clone(), *kind),
         Some((named, _)) => (named.clone(), HitKind::Data),
         None => (
-            place.map_or_else(|| "Data".to_owned(), |place| format!("Data in {place}")),
+            place.map_or_else(
+                || crate::i18n::tr("Data").to_owned(),
+                |place| format!("Data in {place}"),
+            ),
             HitKind::Data,
         ),
     };
@@ -325,7 +329,8 @@ pub(super) fn search_remote(
                     if let Some(hit) = confirmed_address_hit(&value, address) {
                         result.rows.push(hit);
                     } else {
-                        result.notice = Some("No containing function confirmed.".into());
+                        result.notice =
+                            Some(crate::i18n::tr("No containing function confirmed.").into());
                     }
                 }
                 Err(message) => result.notice = Some(message),
@@ -384,9 +389,9 @@ pub(super) fn parse_sweep_names(value: &Value) -> Result<SearchResult, String> {
 
 fn results_notice(status: Status, continuation: Option<impl Copy>) -> Option<String> {
     let message = match (status, continuation.is_some()) {
-        (Status::Partial, true) => "Partial index · more matches available.",
-        (Status::Partial, false) => "Partial index.",
-        (_, true) => "More matches available. Narrow the query.",
+        (Status::Partial, true) => crate::i18n::tr("Partial index · more matches available."),
+        (Status::Partial, false) => crate::i18n::tr("Partial index."),
+        (_, true) => crate::i18n::tr("More matches available. Narrow the query."),
         _ => return None,
     };
     Some(message.into())
@@ -449,13 +454,13 @@ fn search_call(
 ) -> Result<Value, String> {
     // Keep Quick Open's single request slot usable even behind a long sweep.
     if !current() {
-        return Err("Search superseded.".into());
+        return Err(crate::i18n::tr("Search superseded.").into());
     }
     let result = client
         .call_tool(tool, arguments, SEARCH_TIMEOUT)
         .map_err(|error| format!("{tool}: {error}"))?;
     if !current() {
-        return Err("Search superseded.".into());
+        return Err(crate::i18n::tr("Search superseded.").into());
     }
     match reply_error(&result) {
         Some(ReplyError::Other(message)) => Err(format!("{tool}: {message}")),

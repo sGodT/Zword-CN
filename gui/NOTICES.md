@@ -1,5 +1,9 @@
 # Zword GUI notices
 
+Modified for Zword-CN. The community build also embeds Han UI CN Regular, a renamed static instance derived from Noto Sans SC. See the source and modification record in fonts/README and the complete SIL Open Font License in fonts/NotoSC-OFL.txt.
+
+The community packaging step uses MinGW-w64 strip.exe on a separate copy to remove build paths in GNU symbol names. The binary inventory, embedded font checks and SHA-256 refer to the resulting copy.
+
 Keep the executable and all files in this directory together. These notices cover the Windows desktop preview. The matching zword-mcp engine has its own notices.
 
 ## Contents
@@ -25,7 +29,7 @@ $output = Join-Path $env:LOCALAPPDATA 'Zword-Windows-Preview-0.2.5'
 cargo +stable-x86_64-pc-windows-gnu run -j 4 --release --locked --offline --example notices -- $output
 ```
 
-The packaging example builds the GUI release binary offline and reads Cargo’s compiler-artifact messages. It looks up those exact package IDs in locked metadata filtered to x86_64-pc-windows-gnu. It refuses the QA feature and checks the compiled executable for the scripted input hook. Unselected platform and renderer packages are excluded. It does not start the GUI or engine. It verifies the four application fonts against their recorded hashes and checks for the expected fallback face bytes. Changes to the reviewed supplement set require another source check.
+The packaging example builds the GUI release binary offline and reads Cargo’s compiler-artifact messages. It looks up those exact package IDs in locked metadata filtered to x86_64-pc-windows-gnu. It refuses the QA feature and checks the compiled executable for the scripted input hook. Unselected platform and renderer packages are excluded. It does not start the GUI or engine. It verifies the five application fonts against their recorded hashes and checks for the expected fallback face bytes. Changes to the reviewed supplement set require another source check.
 
 ## Supplemental texts and scope
 

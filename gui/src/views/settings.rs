@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! The Settings window: the engine, the store, analysis and agents, and
 //! appearance.
 //!
@@ -51,8 +52,8 @@ pub enum Source {
 impl Source {
     pub fn note(&self) -> &'static str {
         match self {
-            Source::CommandLine => OVERRIDE_NOTE,
-            Source::Setting => "this setting",
+            Source::CommandLine => crate::i18n::tr(OVERRIDE_NOTE),
+            Source::Setting => crate::i18n::tr("this setting"),
             Source::Search(place) => place,
             Source::Default => "default",
         }
@@ -119,11 +120,11 @@ pub fn effective_server(saved: &str, overrides: Overrides<'_>) -> Effective {
         },
         (Some(found), _) => {
             let place = match &found {
-                Found::BesideGui(_) => "found next to zword-gui",
-                Found::OnPath(_) => "found on PATH",
+                Found::BesideGui(_) => crate::i18n::tr("found next to zword-gui"),
+                Found::OnPath(_) => crate::i18n::tr("found on PATH"),
                 Found::Configured(_) => "configured",
                 #[cfg(debug_assertions)]
-                Found::RepoTarget(_) => "found in the repository target directory",
+                Found::RepoTarget(_) => crate::i18n::tr("found in the repository target directory"),
             };
             Effective {
                 path: found.path().to_path_buf(),
@@ -204,10 +205,10 @@ pub fn window(
     let mut draft = draft(ctx).unwrap_or_else(|| settings.clone());
     let mut action = None;
     let mut close = false;
-    widgets::dialog("Settings")
+    widgets::dialog(crate::i18n::tr("Settings"))
         .id(Id::unique("settings.window"))
         .show(ctx, |ui| {
-            close = widgets::dialog_header(ui, "Settings");
+            close = widgets::dialog_header(ui, crate::i18n::tr("Settings"));
             contents(ui, &mut draft, overrides);
             let changed = settings.differs(&draft);
             let restart = settings.needs_restart(&draft);
@@ -218,17 +219,19 @@ pub fn window(
             } else {
                 "Changes apply when you click Apply; Cancel or Esc discards them."
             };
-            ui.label(text::caption(note));
+            ui.label(text::caption(crate::i18n::tr(note)));
             // The button row's own height, not the rest of the window.
             let buttons = ui.scope(|ui| {
                 ui.set_max_height(
                     3.0 * tokens::S2 + tokens::HAIRLINE + tokens::INTERACT_H + tokens::S1,
                 );
-                widgets::dialog_buttons(ui, "Cancel", "Apply", changed)
+                widgets::dialog_buttons(ui, crate::i18n::tr("Cancel"), crate::i18n::tr("Apply"), changed)
             });
             match buttons.inner {
                 Some(widgets::DialogButton::Primary) => {
                     settings.commit(&draft);
+                    settings.language.activate();
+                    ctx.request_repaint();
                     action = Some(SettingsAction::Apply { restart });
                     close = true;
                 }
@@ -314,7 +317,7 @@ fn path_row(
                 .desired_width(FIELD_W),
         )
         .on_hover_text(tooltip);
-        let browse = ui.add(widgets::action("Browse…"));
+        let browse = ui.add(widgets::action(crate::i18n::tr("Browse…")));
         widgets::focus_ring(ui, &browse);
         if browse.on_hover_text(tooltip).clicked()
             && let Some(path) = pick()
@@ -335,19 +338,17 @@ fn check(ui: &mut Ui, value: &mut bool, label: &str, tooltip: &str) {
 fn tab_limits(ui: &mut Ui, draft: &mut Settings) {
     use crate::model::{LIVE_TABS_RANGE, RELEASE_AFTER_RANGE};
     ui.horizontal(|ui| {
-        ui.label(text::ui("Keep loaded"));
+        ui.label(text::ui(crate::i18n::tr("Keep loaded")));
         let live = ui.add(
             egui::DragValue::new(&mut draft.live_tabs)
                 .range(LIVE_TABS_RANGE)
-                .suffix(" tabs"),
+                .suffix(crate::i18n::tr(" tabs")),
         );
         widgets::focus_ring(ui, &live);
         live.on_hover_text(
-            "Tabs whose engine keeps running. Beyond this, the tab shown least recently \
-             stops its engine once hidden long enough; it keeps its place and function list \
-             and opens again when shown.",
+            crate::i18n::tr("Tabs whose engine keeps running. Beyond this, the tab shown least recently stops its engine once hidden long enough; it keeps its place and function list and opens again when shown."),
         );
-        ui.label(text::ui("for at least"));
+        ui.label(text::ui(crate::i18n::tr("for at least")));
         let after = ui.add(
             egui::DragValue::new(&mut draft.release_after_secs)
                 .range(RELEASE_AFTER_RANGE)
@@ -355,29 +356,39 @@ fn tab_limits(ui: &mut Ui, draft: &mut Settings) {
         );
         widgets::focus_ring(ui, &after);
         after.on_hover_text(
-            "How long a tab beyond the limit stays loaded after it was last shown. A tab \
-             that is analyzing, saving or used by an agent is never released.",
+            crate::i18n::tr("How long a tab beyond the limit stays loaded after it was last shown. A tab that is analyzing, saving or used by an agent is never released."),
         );
     });
     note(
         ui,
-        "Each loaded tab runs its own engine. Tabs passed while cycling (Ctrl+Tab) \
-         open only when they stay shown.",
+        &crate::i18n::render(
+            "Each loaded tab runs its own engine. Tabs passed while cycling ({shortcut}) open only when they stay shown.",
+            &[(
+                "shortcut",
+                text::key_hint(egui::KeyboardShortcut::new(
+                    egui::Modifiers::CTRL,
+                    egui::Key::Tab,
+                ))
+                .to_string(),
+            )],
+        ),
         false,
     );
 }
 
 fn contents(ui: &mut Ui, draft: &mut Settings, overrides: Overrides<'_>) {
     ui.spacing_mut().item_spacing.y = tokens::S2;
-    section(ui, "Engine");
+    section(ui, crate::i18n::tr("Engine"));
     path_row(
         ui,
         &mut draft.server_path,
-        "Empty: search next to zword-gui, then PATH",
-        "The zword-mcp executable. Empty searches next to zword-gui, then absolute PATH entries.",
+        crate::i18n::tr("Empty: search next to zword-gui, then PATH"),
+        crate::i18n::tr(
+            "The zword-mcp executable. Empty searches next to zword-gui, then absolute PATH entries.",
+        ),
         || {
             crate::file_dialog::new()
-                .set_title("zword-mcp executable")
+                .set_title(crate::i18n::tr("zword-mcp executable"))
                 .pick_file()
         },
     );
@@ -385,67 +396,78 @@ fn contents(ui: &mut Ui, draft: &mut Settings, overrides: Overrides<'_>) {
     path_note(ui, &server, "zword-mcp");
     ui.add_space(tokens::S4);
 
-    section(ui, "Store");
+    section(ui, crate::i18n::tr("Store"));
     path_row(
         ui,
         &mut draft.store,
-        "A private folder",
-        "Where analysis results are saved and shared with other Zword clients.",
+        crate::i18n::tr("A private folder"),
+        crate::i18n::tr("Where analysis results are saved and shared with other Zword clients."),
         || {
             crate::file_dialog::new()
-                .set_title("Zword store")
+                .set_title(crate::i18n::tr("Zword store"))
                 .pick_folder()
         },
     );
     let store = effective_store(&draft.store, overrides);
     if store.found {
-        path_note(ui, &store, "Store");
+        path_note(ui, &store, crate::i18n::tr("Store"));
     } else {
-        note(ui, "No store set", true);
+        note(ui, crate::i18n::tr("No store set"), true);
     }
     note(
         ui,
-        "It must be a private folder (Zword checks its access list); a new empty folder \
-         under your profile works.",
+        crate::i18n::tr(
+            "It must be a private folder (Zword checks its access list); a new empty folder under your profile works.",
+        ),
         false,
     );
     ui.add_space(tokens::S4);
 
-    section(ui, "Analysis and agents");
+    section(ui, crate::i18n::tr("Analysis and agents"));
     ui.horizontal(|ui| {
-        ui.label(text::ui("Analysis workers"));
+        ui.label(text::ui(crate::i18n::tr("Analysis workers")));
         let workers = ui.add(egui::DragValue::new(&mut draft.jobs).range(0..=64));
         widgets::focus_ring(ui, &workers);
-        workers.on_hover_text("The engine's --jobs. 0 lets the engine choose.");
-        ui.label(text::caption("0 = engine default"));
+        workers.on_hover_text(crate::i18n::tr(
+            "The engine's --jobs. 0 lets the engine choose.",
+        ));
+        ui.label(text::caption(crate::i18n::tr("0 = engine default")));
     });
     check(
         ui,
         &mut draft.auto_analysis,
-        "Analyze automatically on open",
-        "Start whole-binary analysis when a file opens. Off: use Analyze when you need it.",
+        crate::i18n::tr("Analyze automatically on open"),
+        crate::i18n::tr(
+            "Start whole-binary analysis when a file opens. Off: use Analyze when you need it.",
+        ),
     );
     check(
         ui,
         &mut draft.private_session,
-        "Disable agent attachment for this desktop",
-        "For separate analysis data, choose a different store folder above.",
+        crate::i18n::tr("Disable agent attachment for this desktop"),
+        crate::i18n::tr("For separate analysis data, choose a different store folder above."),
     );
     check(
         ui,
         &mut draft.follow_agents,
-        "Switch to files that agents navigate to",
-        "Off: an agent's file opens in a background tab and a notice offers to show it.",
+        crate::i18n::tr("Switch to files that agents navigate to"),
+        crate::i18n::tr(
+            "Off: an agent's file opens in a background tab and a notice offers to show it.",
+        ),
     );
     ui.add_space(tokens::S4);
 
-    section(ui, "Tabs");
+    section(ui, crate::i18n::tr("Tabs"));
     tab_limits(ui, draft);
     ui.add_space(tokens::S4);
 
-    section(ui, "Appearance");
+    section(ui, crate::i18n::tr("Appearance"));
     ui.horizontal(|ui| {
-        ui.label(text::ui("Code font size"));
+        ui.label(text::ui(crate::i18n::tr("Language")));
+        draft.language = draft.language.picker(ui);
+    });
+    ui.horizontal(|ui| {
+        ui.label(text::ui(crate::i18n::tr("Code font size")));
         let size = ui.add(
             egui::DragValue::new(&mut draft.code_size)
                 .range(tokens::CODE_MIN..=tokens::CODE_MAX)
@@ -454,12 +476,9 @@ fn contents(ui: &mut Ui, draft: &mut Settings, overrides: Overrides<'_>) {
                 .suffix(" pt"),
         );
         widgets::focus_ring(ui, &size);
-        size.on_hover_text(format!(
-            "Pseudocode, disassembly, IR, hex, the Log and every address and name: {} to {} pt. \
-             Menus and labels stay {} pt.",
-            tokens::CODE_MIN,
-            tokens::CODE_MAX,
-            tokens::UI
+        size.on_hover_text(crate::i18n::render(
+            "Pseudocode, disassembly, IR, hex, the Log and every address and name: {min} to {max} pt. Menus and labels stay {size} pt.",
+            &[("min", tokens::CODE_MIN.to_string()), ("max", tokens::CODE_MAX.to_string()), ("size", tokens::UI.to_string())],
         ));
     });
     draft.code_size = draft.code_size.round();

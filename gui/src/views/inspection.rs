@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! The inspector's view list and its list panes: References (Callers,
 //! Callees, Xrefs in [`super::xrefs`] and the Calls tree in
 //! [`super::calls`]) and Strings, as dense tables with keyboard rows. The
@@ -112,6 +113,7 @@ pub fn shown_panels(
     DetailPanel::ALL
         .into_iter()
         .filter(|(panel, _)| *panel == active || !hidden.contains(panel))
+        .map(|(panel, name)| (panel, crate::i18n::tr(name)))
         .collect()
 }
 
@@ -175,11 +177,11 @@ impl RefMode {
 
     pub fn label(self) -> &'static str {
         match self {
-            RefMode::Callers => "Callers",
-            RefMode::Callees => "Callees",
-            RefMode::Xrefs => "Xrefs",
-            RefMode::Flow => "Flow",
-            RefMode::Calls => "Calls",
+            RefMode::Callers => crate::i18n::tr("Callers"),
+            RefMode::Callees => crate::i18n::tr("Callees"),
+            RefMode::Xrefs => crate::i18n::tr("Xrefs"),
+            RefMode::Flow => crate::i18n::tr("Flow"),
+            RefMode::Calls => crate::i18n::tr("Calls"),
         }
     }
 
@@ -290,8 +292,9 @@ impl<T> Paged<T> {
                     }
                 }
                 if page.next.is_some() && self.next.is_none() {
-                    self.warnings
-                        .push("The server returned a non-advancing page offset.".into());
+                    self.warnings.push(
+                        crate::i18n::tr("The server returned a non-advancing page offset.").into(),
+                    );
                 }
             }
             Err(message) => self.error = Some((offset, message)),
@@ -355,7 +358,10 @@ impl<T> Paged<T> {
         if let Some((offset, message)) = &self.error {
             ui.horizontal(|ui| {
                 error_line(ui, message);
-                if ui.add(widgets::small_action("Retry")).clicked() {
+                if ui
+                    .add(widgets::small_action(crate::i18n::tr("Retry")))
+                    .clicked()
+                {
                     action = Some(Action::Page(*offset));
                 }
             });
@@ -389,10 +395,12 @@ impl<T> Paged<T> {
 /// the noun's plural.
 pub fn count_line(loaded: usize, total: Option<usize>, (one, many): (&str, &str)) -> String {
     match total.filter(|&total| total > loaded) {
-        Some(total) => format!(
-            "{} of {}",
-            text::grouped(loaded as u64),
-            text::counted(total, one, many)
+        Some(total) => crate::i18n::render(
+            "{0} of {1}",
+            &[
+                ("0", format!("{}", text::grouped(loaded as u64))),
+                ("1", format!("{}", text::counted(total, one, many))),
+            ],
         ),
         None => text::counted(loaded, one, many),
     }
@@ -807,8 +815,10 @@ pub fn reference_modes(ui: &mut Ui, mode: RefMode) -> Option<Action> {
                 action = Some(Action::ReferenceMode(choice));
             }
         }
-        ui.label(text::caption("Inferred").color(DARK.inferred))
-            .on_hover_text("References come from decoded direct transfers and operands");
+        ui.label(text::caption(crate::i18n::tr("Inferred")).color(DARK.inferred))
+            .on_hover_text(crate::i18n::tr(
+                "References come from decoded direct transfers and operands",
+            ));
     });
     action
 }
@@ -826,7 +836,11 @@ pub fn references_with(
     cx: &ListContext<'_>,
 ) -> Option<Action> {
     let Some(function) = function else {
-        widgets::empty_state(ui, "Select a function to see its references.", None);
+        widgets::empty_state(
+            ui,
+            crate::i18n::tr("Select a function to see its references."),
+            None,
+        );
         return None;
     };
     let noun = match direction {
@@ -874,17 +888,23 @@ pub fn references_with(
         .map(|(name, kind)| name.chars().count() + kind.as_ref().map_or(0, |k| k.len() + 3))
         .max()
         .unwrap_or(8);
-    let sites = measure.mono(digits).max(measure.caption(ui, "99 sites"));
+    let sites = measure
+        .mono(digits)
+        .max(measure.caption(ui, crate::i18n::tr("99 sites")));
     let columns = [
         ListColumn::new(
-            "Address",
-            Col::fixed(measure.mono(digits).max(measure.caption(ui, "Address"))),
+            crate::i18n::tr("Address"),
+            Col::fixed(
+                measure
+                    .mono(digits)
+                    .max(measure.caption(ui, crate::i18n::tr("Address"))),
+            ),
         ),
         ListColumn::new(
-            "Name",
+            crate::i18n::tr("Name"),
             Col::flex(measure.mono(widest_name), measure.mono(10)),
         ),
-        ListColumn::new("Sites", Col::fixed(sites).optional(1)),
+        ListColumn::new(crate::i18n::tr("Sites"), Col::fixed(sites).optional(1)),
     ];
     let mut site_pick = None;
     let out = list_table(
@@ -1059,7 +1079,7 @@ fn reference_tip(row: &ReferenceRow, name: &str, kind: Option<&str>) -> String {
     if let Some(library) = &row.library {
         tip.push_str(&format!("\n{library}"));
     }
-    tip.push_str("\nInferred from decoded instructions");
+    tip.push_str(crate::i18n::tr("\nInferred from decoded instructions"));
     tip
 }
 
@@ -1073,7 +1093,7 @@ fn call_site_cell(ui: &mut Ui, row: &ReferenceRow, digits: usize) -> Option<u64>
                 cell(
                     ui,
                     text::caption(text::counted(count, "site", "sites")),
-                    Some("The engine left the site addresses out"),
+                    Some(crate::i18n::tr("The engine left the site addresses out")),
                 );
             }
             None
@@ -1090,7 +1110,7 @@ fn call_site_cell(ui: &mut Ui, row: &ReferenceRow, digits: usize) -> Option<u64>
             let label = text::counted(count, "site", "sites");
             let response = ui
                 .add(widgets::small_action(&label))
-                .on_hover_text("Show the sites");
+                .on_hover_text(crate::i18n::tr("Show the sites"));
             let mut selected = None;
             egui::Popup::menu(&response).show(|ui| {
                 egui::ScrollArea::vertical()
@@ -1145,13 +1165,13 @@ impl StringColumn {
 
     pub fn label(self) -> &'static str {
         match self {
-            StringColumn::Address => "Address",
-            StringColumn::Offset => "Off",
-            StringColumn::Length => "Len",
-            StringColumn::Encoding => "Enc",
-            StringColumn::Section => "Section",
-            StringColumn::Refs => "Refs",
-            StringColumn::Text => "String",
+            StringColumn::Address => crate::i18n::tr("Address"),
+            StringColumn::Offset => crate::i18n::tr("Off"),
+            StringColumn::Length => crate::i18n::tr("Len"),
+            StringColumn::Encoding => crate::i18n::tr("Enc"),
+            StringColumn::Section => crate::i18n::tr("Section"),
+            StringColumn::Refs => crate::i18n::tr("Refs"),
+            StringColumn::Text => crate::i18n::tr("String"),
         }
     }
 
@@ -1401,7 +1421,7 @@ fn empty_strings(page: &Paged<StringRow>, applied: &str) -> String {
     {
         "No matches in the strings indexed so far.".to_owned()
     } else if applied.is_empty() {
-        "No strings found.".to_owned()
+        crate::i18n::tr("No strings found.").to_owned()
     } else {
         format!(
             "No strings match \u{201c}{}\u{201d}.",
@@ -1419,7 +1439,11 @@ pub fn strings_with(
     cx: &ListContext<'_>,
 ) -> Option<Action> {
     let Some((generation, binary_id)) = input.binary else {
-        widgets::empty_state(ui, "Open a binary to see its strings.", None);
+        widgets::empty_state(
+            ui,
+            crate::i18n::tr("Open a binary to see its strings."),
+            None,
+        );
         return None;
     };
     let ctx = ui.ctx().clone();
@@ -1465,8 +1489,10 @@ pub fn strings_with(
             table.list.selected = Some(table.list.selected.unwrap_or(0));
         }
         let toggle = ui
-            .add(widgets::small_action("Mapped only").selected(table.mapped_only))
-            .on_hover_text("Hide strings outside every mapped segment (no address)");
+            .add(widgets::small_action(crate::i18n::tr("Mapped only")).selected(table.mapped_only))
+            .on_hover_text(crate::i18n::tr(
+                "Hide strings outside every mapped segment (no address)",
+            ));
         if toggle.clicked() {
             table.mapped_only = !table.mapped_only;
         }
@@ -1542,48 +1568,67 @@ pub fn strings_with(
     let text_chars = rows.iter().map(|row| row.text.len()).max().unwrap_or(0);
     let section_width = measure
         .caption_widest(ui, rows.iter().filter_map(|row| row.section.as_deref()))
-        .max(measure.caption(ui, "Section ▼"));
+        .max(measure.caption(ui, crate::i18n::tr("Section ▼")));
     let columns = [
         ListColumn::new(
-            "Address",
-            Col::fixed(measure.mono(digits).max(measure.caption(ui, "Address ▼"))),
+            crate::i18n::tr("Address"),
+            Col::fixed(
+                measure
+                    .mono(digits)
+                    .max(measure.caption(ui, crate::i18n::tr("Address ▼"))),
+            ),
         )
         .sortable(),
         ListColumn::new(
-            "Off",
-            Col::fixed(measure.mono(offset_chars).max(measure.caption(ui, "Off ▼"))).optional(1),
+            crate::i18n::tr("Off"),
+            Col::fixed(
+                measure
+                    .mono(offset_chars)
+                    .max(measure.caption(ui, crate::i18n::tr("Off ▼"))),
+            )
+            .optional(1),
         )
         .numeric()
         .sortable(),
         ListColumn::new(
-            "Len",
-            Col::fixed(measure.mono(len_chars).max(measure.caption(ui, "Len ▼"))).optional(4),
+            crate::i18n::tr("Len"),
+            Col::fixed(
+                measure
+                    .mono(len_chars)
+                    .max(measure.caption(ui, crate::i18n::tr("Len ▼"))),
+            )
+            .optional(4),
         )
         .numeric()
         .sortable(),
         ListColumn::new(
-            "Enc",
+            crate::i18n::tr("Enc"),
             Col::fixed(
                 measure
                     .caption(ui, "utf16le")
-                    .max(measure.caption(ui, "Enc ▼")),
+                    .max(measure.caption(ui, crate::i18n::tr("Enc ▼"))),
             )
             .optional(3),
         )
         .sortable(),
         ListColumn::new(
-            "Section",
-            Col::flex(section_width, measure.caption(ui, "Sect…")).optional(2),
+            crate::i18n::tr("Section"),
+            Col::flex(section_width, measure.caption(ui, crate::i18n::tr("Sect…"))).optional(2),
         )
         .sortable(),
         ListColumn::new(
-            "Refs",
-            Col::fixed(measure.mono(4).max(measure.caption(ui, "Refs ▼"))).optional(5),
+            crate::i18n::tr("Refs"),
+            Col::fixed(
+                measure
+                    .mono(4)
+                    .max(measure.caption(ui, crate::i18n::tr("Refs ▼"))),
+            )
+            .optional(5),
         )
         .numeric()
         .sortable(),
         ListColumn::new(
-            "String",
+            crate::i18n::tr("String"),
             Col::flex(measure.mono(text_chars.min(200)), measure.mono(12)),
         )
         .sortable(),
@@ -1728,7 +1773,9 @@ fn string_cell(
                 cell(
                     ui,
                     text::caption("unmapped").color(DARK.text_weak),
-                    Some("No address: the bytes are outside every mapped segment"),
+                    Some(crate::i18n::tr(
+                        "No address: the bytes are outside every mapped segment",
+                    )),
                 );
             }
         },
@@ -1793,7 +1840,7 @@ fn refs_cell(ui: &mut Ui, string: &StringRow, users: &Lookup<Users>) {
         None => (
             text::ELLIPSIS.to_owned(),
             DARK.text_weak,
-            "Counting…".to_owned(),
+            crate::i18n::tr("Counting…").to_owned(),
         ),
         Some(Err(error)) => ("?".to_owned(), DARK.bad, text::error_text(error).message),
         Some(Ok(users)) => {
@@ -1802,7 +1849,7 @@ fn refs_cell(ui: &mut Ui, string: &StringRow, users: &Lookup<Users>) {
                     "Used once, at {}. Double-click to go there; X lists it.",
                     text::addr(site)
                 ),
-                None if users.total == 0 => "No reference found.".to_owned(),
+                None if users.total == 0 => crate::i18n::tr("No reference found.").to_owned(),
                 None => format!(
                     "Used by {}. Double-click or X lists them.",
                     text::counted(users.total, "reference", "references")
@@ -1810,7 +1857,7 @@ fn refs_cell(ui: &mut Ui, string: &StringRow, users: &Lookup<Users>) {
             };
             if users.partial {
                 hover.push_str(
-                    "\nThe reference index is partial: a missing reference is not evidence of none.",
+                    crate::i18n::tr("\nThe reference index is partial: a missing reference is not evidence of none."),
                 );
             }
             let color = if users.total == 0 {

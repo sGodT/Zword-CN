@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! Find in a code view: the matcher, a pane's matches, stepping through
 //! them, and the find bar.
 //!
@@ -188,8 +189,8 @@ impl Summary {
         match (self.total, self.current) {
             (0, _) => "No matches".to_owned(),
             (_, Some(index)) => format!("{} of {total}", text::grouped(index as u64 + 1)),
-            (1, None) if !self.capped => "1 match".to_owned(),
-            (_, None) => format!("{total} matches"),
+            (1, None) if !self.capped => crate::i18n::tr("1 match").to_owned(),
+            (_, None) => crate::i18n::render("{total} matches", &[("total", format!("{total}"))]),
         }
     }
 }
@@ -573,8 +574,14 @@ pub fn bar(
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                     let edit = field_edit(ui, field, &mut bar.query, hint);
                     events.changed |= edit.changed();
-                    events.changed |= toggle(ui, &mut bar.options.case, "Aa", "Match Case");
-                    events.changed |= toggle(ui, &mut bar.options.regex, ".*", "Regex");
+                    events.changed |= toggle(
+                        ui,
+                        &mut bar.options.case,
+                        "Aa",
+                        crate::i18n::tr("Match Case"),
+                    );
+                    events.changed |=
+                        toggle(ui, &mut bar.options.regex, ".*", crate::i18n::tr("Regex"));
                     ui.add_space(tokens::S2);
                     count_label(ui, &bar.query, summary, error);
                     edit

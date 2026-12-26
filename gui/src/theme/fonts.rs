@@ -1,3 +1,4 @@
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! Bundled fonts (SIL OFL 1.1, see `assets/fonts/README`) and font IDs.
 //!
 //! | Family          | Face                     | Use                          |
@@ -88,6 +89,13 @@ pub fn definitions() -> FontDefinitions {
         defs.font_data
             .insert(name.to_owned(), Arc::new(FontData::from_static(bytes)));
     }
+    let han = "Han UI CN".to_owned();
+    defs.font_data.insert(
+        han.clone(),
+        Arc::new(FontData::from_static(include_bytes!(
+            "../../assets/fonts/HanUICN-Regular.ttf"
+        ))),
+    );
     let fallback_sans = defs
         .families
         .get(&FontFamily::Proportional)
@@ -107,13 +115,15 @@ pub fn definitions() -> FontDefinitions {
         }
         names
     };
-    let sans = chain(&["Inter-Regular"], &fallback_sans);
+    let mut sans = chain(&["Inter-Regular"], &fallback_sans);
+    sans.push(han.clone());
     // Code falls back to Inter for symbols the mono face lacks, before the
     // egui defaults.
-    let mono = chain(
+    let mut mono = chain(
         &["JetBrainsMonoNL-Regular", "Inter-Regular"],
         &fallback_mono,
     );
+    mono.push(han);
     defs.families
         .insert(sans_semibold_family(), chain(&["Inter-SemiBold"], &sans));
     defs.families

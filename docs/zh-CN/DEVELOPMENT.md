@@ -1,0 +1,53 @@
+# 开发与验证
+
+## 代码位置
+
+| 路径 | 职责 |
+| --- | --- |
+| `gui/src/i18n.rs` | 语言选择、系统检测、按原文回退、一次性占位符替换、资源测试 |
+| `gui/locales/en-US.json` 与 `zh-CN.json` | 相同键名，英文原文唯一。构建时嵌入，编辑后重新编译 |
+| `gui/src/model.rs` 与 `gui/src/views/settings.rs` | 保存语言和应用设置 |
+| `gui/src/theme/fonts.rs` | 比例字体与等宽字体的中文回退 |
+| `gui/src/tab/input.rs` | 复制只含已校验会话标识、文件标识与位置的提示词 |
+| `gui/scripts/notices.rs` 与 `package_cn.py` | 提取实际依赖声明、核验字体与二进制、生成两套 ZIP |
+
+新增译文时在两份 JSON 中加入同一个稳定键名。只将界面自身定义的字符串传给 `crate::i18n::tr`。动态内容传给 `render`，使用具名占位符。禁止将翻译用作命令 ID、会话字段、快捷键定义或二进制数据。缺少译文时显示英文。尽量只修改 GUI 工作区，避免在同步上游时改动引擎。
+
+## 在 Windows x64 上构建
+
+使用 Rust GNU 1.101.0、MinGW-w64 工具（含 windres、dlltool、gcc、strip）和 Python 3.10 以上版本。先将工具加入当前终端 PATH。以下命令在仓库根目录的 PowerShell 运行。使用独立工具链，保留上游引擎工具链配置。
+
+```powershell
+$env:RUSTUP_TOOLCHAIN = '1.101.0-x86_64-pc-windows-gnu'
+rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal --component rustfmt,rust-docs
+Set-Location gui
+$gui = (Get-Location).Path
+$env:CARGO_ENCODED_RUSTFLAGS = @("--remap-path-prefix=$gui=/src/gui","--remap-path-prefix=$env:USERPROFILE=/build") -join [char]31
+cargo fetch --locked
+cargo fmt --all --check
+cargo test --locked --offline --release
+cargo test --locked --offline --release --features qa
+cargo build --locked --offline --release --bin zword-gui
+```
+
+带有 `qa` 的构建仅供测试。常规测试默认跳过需要真实引擎和指定输入的用例。引擎测试与平台细节见 [原有开发文档](../../gui/DEVELOPMENT.md)，本版 GUI 默认目录名改为 `zword-cn`。
+
+## 生成发行包
+
+在上一步的 gui 目录继续。下列命令创建新目录，第二个脚本从上游下载固定版本并校验，或通过 `--engine` 指向完整解压的官方 Windows x64 引擎目录。两个脚本都拒绝覆盖已有输出。
+
+```powershell
+$dest = Join-Path $env:TEMP ("Zword-CN-" + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $dest | Out-Null
+cargo run --locked --offline --release --example notices -- "$dest\gui"
+python scripts/package_cn.py --gui "$dest\gui" --out "$dest\release"
+Get-Content "$dest\release\SHA256SUMS"
+```
+
+手动发布前检查中文路径、语言切换、打开样例、代码文本和 Codex 会话定位。请将两份压缩包和校验文件一起放到草稿，检查来源、版本号和未签名提示。仓库自带的上游发布流程面向上游引擎，社区版本使用 `cn-v0.1.0` 一类的标签。社区工作流只生成构建产物，不自动发布。
+
+## 贡献和同步
+
+- 反馈翻译问题时提供菜单路径、屏幕缩放比例、当前文案及预期文案。截图请遮盖私有路径、会话信息和样例数据。涉及敏感信息时不要在公开 Issue 上传文件。
+- 将原仓库保存为 `upstream`，社区仓库保存为 `origin`。社区开发使用 `cn/main`。先在临时分支合并新的上游标签，逐项核对 GUI 变化、协议版本、引擎校验值、字体记录和第三方许可，测试完成后再并入社区分支。
+- 上游 0.2.5 的原版首页和开发资料保留在仓库。未来候选工作包括完善高级面板的动态提示、增加中文工作流示例和改进高分屏显示，具体范围以每次发版记录为准。

@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! One tab's document state. The worker's events are applied here; the
 //! views read it and record user intent (selection, filter) back into it.
 //! [`Settings`] are the app's, shared by every tab.
@@ -22,6 +23,7 @@ use crate::worker::{DisasmSource, Event, ExactInstructionReply, ExactInstruction
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Settings {
+    pub language: crate::i18n::Language,
     /// Explicit zword-mcp path; empty means search (next to the GUI, PATH,
     /// repository target directory).
     pub server_path: String,
@@ -58,6 +60,7 @@ pub const RELEASE_AFTER_RANGE: std::ops::RangeInclusive<u64> = 10..=3600;
 impl Default for Settings {
     fn default() -> Self {
         Settings {
+            language: crate::i18n::Language::System,
             server_path: String::new(),
             store: crate::mcp::locate::default_store().display().to_string(),
             jobs: 0,
@@ -1389,13 +1392,13 @@ impl NameSource {
     /// One sentence for tooltips.
     pub fn describe(self) -> &'static str {
         match self {
-            NameSource::User => "Renamed by you",
-            NameSource::Agent => "Renamed by an agent",
-            NameSource::Store => "Renamed in the shared store",
-            NameSource::File => "Name read from the file's symbol tables",
-            NameSource::Import => "Name of the import this thunk jumps through",
-            NameSource::Engine => "Name inferred by the engine",
-            NameSource::Auto => "No table names this function",
+            NameSource::User => crate::i18n::tr("Renamed by you"),
+            NameSource::Agent => crate::i18n::tr("Renamed by an agent"),
+            NameSource::Store => crate::i18n::tr("Renamed in the shared store"),
+            NameSource::File => crate::i18n::tr("Name read from the file's symbol tables"),
+            NameSource::Import => crate::i18n::tr("Name of the import this thunk jumps through"),
+            NameSource::Engine => crate::i18n::tr("Name inferred by the engine"),
+            NameSource::Auto => crate::i18n::tr("No table names this function"),
         }
     }
 }
@@ -1607,23 +1610,25 @@ impl FilterMode {
 
     pub fn label(self) -> &'static str {
         match self {
-            FilterMode::Substring => "Substring",
-            FilterMode::Regex => "Regex",
-            FilterMode::Named => "Named",
-            FilterMode::Renamed => "Renamed",
-            FilterMode::Partial => "Partial",
+            FilterMode::Substring => crate::i18n::tr("Substring"),
+            FilterMode::Regex => crate::i18n::tr("Regex"),
+            FilterMode::Named => crate::i18n::tr("Named"),
+            FilterMode::Renamed => crate::i18n::tr("Renamed"),
+            FilterMode::Partial => crate::i18n::tr("Partial"),
         }
     }
 
     pub fn describe(self) -> &'static str {
         match self {
-            FilterMode::Substring => "Names and addresses containing every word",
-            FilterMode::Regex => "Names or addresses matching a regex (case-insensitive)",
-            FilterMode::Named => "Functions with a name, not sub_",
-            FilterMode::Renamed => "Functions renamed by you or an agent",
-            FilterMode::Partial => {
-                "Functions with partial pseudocode or a partial stored sweep result"
+            FilterMode::Substring => crate::i18n::tr("Names and addresses containing every word"),
+            FilterMode::Regex => {
+                crate::i18n::tr("Names or addresses matching a regex (case-insensitive)")
             }
+            FilterMode::Named => crate::i18n::tr("Functions with a name, not sub_"),
+            FilterMode::Renamed => crate::i18n::tr("Functions renamed by you or an agent"),
+            FilterMode::Partial => crate::i18n::tr(
+                "Functions with partial pseudocode or a partial stored sweep result",
+            ),
         }
     }
 }
@@ -1651,12 +1656,12 @@ impl ListColumn {
 
     pub fn label(self) -> &'static str {
         match self {
-            ListColumn::Address => "Address",
-            ListColumn::Name => "Name",
-            ListColumn::Size => "Size",
-            ListColumn::Status => "Status",
-            ListColumn::By => "By",
-            ListColumn::Flags => "Flags",
+            ListColumn::Address => crate::i18n::tr("Address"),
+            ListColumn::Name => crate::i18n::tr("Name"),
+            ListColumn::Size => crate::i18n::tr("Size"),
+            ListColumn::Status => crate::i18n::tr("Status"),
+            ListColumn::By => crate::i18n::tr("By"),
+            ListColumn::Flags => crate::i18n::tr("Flags"),
         }
     }
 

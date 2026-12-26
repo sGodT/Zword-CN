@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! File > Import from IDA/Ghidra…, Import Annotations…, Load Debug Info
 //! (PDB/DWARF)…, Export Annotations…, Export for IDA/Ghidra and Analysis >
 //! Apply Library Signatures.
@@ -61,16 +62,16 @@ impl Job {
     fn title(&self) -> &'static str {
         match self {
             Job::Write(job) => match job.write {
-                Write::Interop => "Import from IDA/Ghidra",
-                Write::Annotations => "Import Annotations",
-                Write::DebugInfo => "Load Debug Info",
-                Write::Signatures => "Apply Library Signatures",
+                Write::Interop => crate::i18n::tr("Import from IDA/Ghidra"),
+                Write::Annotations => crate::i18n::tr("Import Annotations"),
+                Write::DebugInfo => crate::i18n::tr("Load Debug Info"),
+                Write::Signatures => crate::i18n::tr("Apply Library Signatures"),
             },
             Job::Export {
                 export: Export::Annotations,
                 ..
-            } => "Export Annotations",
-            Job::Export { .. } => "Export for IDA/Ghidra",
+            } => crate::i18n::tr("Export Annotations"),
+            Job::Export { .. } => crate::i18n::tr("Export for IDA/Ghidra"),
         }
     }
 
@@ -80,8 +81,10 @@ impl Job {
         match self {
             Job::Write(job) => match job.write {
                 Write::Interop | Write::Annotations => format!("Importing {subject}…"),
-                Write::DebugInfo => format!("Loading {subject}…"),
-                Write::Signatures => "Applying library signatures…".to_owned(),
+                Write::DebugInfo => {
+                    crate::i18n::render("Loading {subject}…", &[("subject", format!("{subject}"))])
+                }
+                Write::Signatures => crate::i18n::tr("Applying library signatures…").to_owned(),
             },
             Job::Export { .. } => format!("Exporting to {subject}…"),
         }
@@ -171,7 +174,10 @@ impl ZwordApp {
     /// start it.
     pub(super) fn run_interop(&mut self, ctx: &egui::Context, command: Command) {
         if busy(ctx) {
-            widgets::flash(ctx, "Wait for the import or export that is running");
+            widgets::flash(
+                ctx,
+                crate::i18n::tr("Wait for the import or export that is running"),
+            );
             return;
         }
         let Some(tab) = self.tabs.get(self.active) else {
@@ -205,19 +211,19 @@ impl ZwordApp {
         };
         let job = match command {
             Command::ImportInterop => pick_file(
-                "Import from IDA or Ghidra (.idc, .map, XML, symbols, CSV)",
+                crate::i18n::tr("Import from IDA or Ghidra (.idc, .map, XML, symbols, CSV)"),
                 None,
                 folder.as_deref(),
             )
             .map(|file| write(Write::Interop, Some(file))),
             Command::ImportAnnotations => pick_file(
-                "Import Zword annotations",
+                crate::i18n::tr("Import Zword annotations"),
                 Some((Export::Annotations.kind(), Export::Annotations.extension())),
                 folder.as_deref(),
             )
             .map(|file| write(Write::Annotations, Some(file))),
             Command::LoadDebugInfo => pick_file(
-                "Load debug info (a PDB, or DWARF in a .debug file)",
+                crate::i18n::tr("Load debug info (a PDB, or DWARF in a .debug file)"),
                 None,
                 folder.as_deref(),
             )
@@ -447,7 +453,12 @@ impl ZwordApp {
                     egui::vec2(ui.available_width(), height),
                     |ui| match &notice.retry {
                         Some(job) => {
-                            match widgets::dialog_buttons(ui, "Cancel", job.write.anyway(), true) {
+                            match widgets::dialog_buttons(
+                                ui,
+                                crate::i18n::tr("Cancel"),
+                                job.write.anyway(),
+                                true,
+                            ) {
                                 Some(widgets::DialogButton::Primary) => retry = true,
                                 Some(widgets::DialogButton::Cancel) => close = true,
                                 None => {}
@@ -480,7 +491,7 @@ fn ok_button(ui: &mut egui::Ui) -> bool {
     ui.add_space(tokens::S2);
     let mut pressed = false;
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        let response = ui.add(widgets::primary("OK"));
+        let response = ui.add(widgets::primary(crate::i18n::tr("OK")));
         widgets::focus_ring(ui, &response);
         pressed = response.clicked();
     });

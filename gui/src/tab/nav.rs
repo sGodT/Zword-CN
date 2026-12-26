@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! Locations and history: selecting functions, Back and Forward, jumps
 //! to addresses, Go to, Quick Open and the command palette, and bookmark
 //! targets.
@@ -239,7 +240,10 @@ impl Tab {
                 let label = match (location.function, address) {
                     (Some(entry), Some(address)) => self.label_in(entry, address),
                     (None, Some(address)) => format!("Data at {}", text::addr(address)),
-                    (_, None) => format!("{} view", location.panel.label()),
+                    (_, None) => crate::i18n::render(
+                        "{0} view",
+                        &[("0", format!("{}", location.panel.label()))],
+                    ),
                 };
                 HistoryEntry { label, address }
             })
@@ -634,7 +638,10 @@ impl Tab {
             ItemAction::StepInto => self.step_into(ctx),
             ItemAction::Decompile => match address {
                 Some(address) => self.decompile_at(ctx, address),
-                None => widgets::flash(ctx, "This item has no address to decompile"),
+                None => widgets::flash(
+                    ctx,
+                    crate::i18n::tr("This item has no address to decompile"),
+                ),
             },
             ItemAction::Rename => {
                 self.handle_item(ItemAction::Rename, &target);
@@ -700,14 +707,22 @@ impl Tab {
                     });
                     super::input::show_rail(ctx, crate::rails::Rail::Inspector);
                 } else {
-                    widgets::flash(ctx, "No containing function is known for this address");
+                    widgets::flash(
+                        ctx,
+                        crate::i18n::tr("No containing function is known for this address"),
+                    );
                 }
             }
             ItemAction::AskAgent => match self.item_prompt(&target) {
-                Some(prompt) => {
-                    copy_text(ctx, prompt, "Copied a prompt to paste into an agent".into())
-                }
-                None => widgets::flash(ctx, "No agent session to ask about this file"),
+                Some(prompt) => copy_text(
+                    ctx,
+                    prompt,
+                    crate::i18n::tr("Copied a prompt to paste into an agent").into(),
+                ),
+                None => widgets::flash(
+                    ctx,
+                    crate::i18n::tr("No agent session to ask about this file"),
+                ),
             },
         }
     }
@@ -748,7 +763,7 @@ impl Tab {
                         .instruction_row(*address)
                         .unwrap_or_else(|| text::addr(*address)),
                 };
-                (!line.is_empty()).then(|| (line, "Copied line".to_owned()))
+                (!line.is_empty()).then(|| (line, crate::i18n::tr("Copied line").to_owned()))
             }
             _ => None,
         }

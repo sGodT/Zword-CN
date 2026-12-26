@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! Find in the code views: the find bar of the pseudocode and of the
 //! disassembly (⌘F while one of them has the keys, or Edit > Find in View).
 //!
@@ -34,8 +35,8 @@ impl FindPane {
 
     fn hint(self) -> &'static str {
         match self {
-            FindPane::Pseudocode => "Find in pseudocode",
-            FindPane::Disassembly => "Find in disassembly",
+            FindPane::Pseudocode => crate::i18n::tr("Find in pseudocode"),
+            FindPane::Disassembly => crate::i18n::tr("Find in disassembly"),
         }
     }
 }

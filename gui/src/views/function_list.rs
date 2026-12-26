@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! The function list: an IDA-class functions window.
 //!
 //! - Columns: Address (zero-padded to the binary's width, as in the code
@@ -65,7 +66,7 @@ pub fn show_with(
     if state.filtered.is_empty() {
         if !binary.functions.is_empty() {
             let message = empty_message(state);
-            if widgets::empty_state(ui, &message, Some("Clear Filter")) {
+            if widgets::empty_state(ui, &message, Some(crate::i18n::tr("Clear Filter"))) {
                 state.clear_filter();
             }
         } else {
@@ -106,13 +107,16 @@ fn bounded_search_note(state: &AppState) -> Option<String> {
 /// The line in a list with no functions: still listing, or none.
 fn empty_list_line(binary: &BinaryState) -> String {
     if binary.loading {
-        format!("Listing functions{}", text::ELLIPSIS)
+        crate::i18n::render(
+            "Listing functions{0}",
+            &[("0", format!("{}", text::ELLIPSIS))],
+        )
     } else if binary.error.is_some() {
-        "Function list unavailable".to_owned()
+        crate::i18n::tr("Function list unavailable").to_owned()
     } else if binary.list_status != Status::Complete {
-        "No functions in the available index".to_owned()
+        crate::i18n::tr("No functions in the available index").to_owned()
     } else {
-        "No functions".to_owned()
+        crate::i18n::tr("No functions").to_owned()
     }
 }
 
@@ -126,9 +130,10 @@ fn empty_message(state: &AppState) -> String {
         FilterMode::Substring | FilterMode::Regex => {
             format!("No functions match \u{201c}{filter}\u{201d}")
         }
-        mode if filter.is_empty() => {
-            format!("No {} functions", mode.label().to_lowercase())
-        }
+        mode if filter.is_empty() => crate::i18n::render(
+            "No {0} functions",
+            &[("0", format!("{}", mode.label().to_lowercase()))],
+        ),
         mode => format!(
             "No {} functions match \u{201c}{filter}\u{201d}",
             mode.label().to_lowercase()
@@ -140,10 +145,12 @@ fn empty_message(state: &AppState) -> String {
             || b.list_status != Status::Complete
             || b.total.is_some_and(|n| n > b.functions.len())
     }) {
-        result.push_str(" in the available index");
+        result.push_str(crate::i18n::tr(" in the available index"));
     }
     if state.filter_mode == FilterMode::Partial {
-        result.push_str(". Only functions with a known status are included.");
+        result.push_str(crate::i18n::tr(
+            ". Only functions with a known status are included.",
+        ));
     }
     result
 }
@@ -168,21 +175,20 @@ pub fn index_tip(binary: &BinaryState) -> String {
     let mut lines = Vec::new();
     match binary.index_status() {
         Status::Partial => {
-            lines.push("The index is incomplete. Some functions may be missing.".to_owned());
+            lines.push(crate::i18n::tr("The index is incomplete. Some functions may be missing.").to_owned());
         }
         Status::Unsupported => lines.push(
-            "The engine cannot index this file's functions. The names it read are listed; \
-             functions were not discovered."
+            crate::i18n::tr("The engine cannot index this file's functions. The names it read are listed; functions were not discovered.")
                 .to_owned(),
         ),
-        Status::Failed => lines.push("The index could not be built.".to_owned()),
+        Status::Failed => lines.push(crate::i18n::tr("The index could not be built.").to_owned()),
         _ => {}
     }
     let stated = lines.len();
     if let Some(bytes) = binary.unexplored_bytes.filter(|n| *n > 0) {
-        lines.push(format!(
-            "Unexplored executable bytes · {}",
-            text::grouped(bytes)
+        lines.push(crate::i18n::render(
+            "Unexplored executable bytes · {0}",
+            &[("0", format!("{}", text::grouped(bytes)))],
         ));
     }
     // The index's own warnings, whole in Details; older engines give only
@@ -210,7 +216,9 @@ pub fn index_tip(binary: &BinaryState) -> String {
         .as_ref()
         .is_some_and(|details| details.is_bounded())
     {
-        lines.push("C++ name details were decoded only up to the engine's bound.".into());
+        lines.push(
+            crate::i18n::tr("C++ name details were decoded only up to the engine's bound.").into(),
+        );
     }
     if !binary.not_read.is_empty() {
         lines.push(format!(
@@ -222,12 +230,13 @@ pub fn index_tip(binary: &BinaryState) -> String {
     if more > 0 {
         lines.push(format!("+{more} more — see Details"));
     } else if cut {
-        lines.push("See Details for each warning in full.".into());
+        lines.push(crate::i18n::tr("See Details for each warning in full.").into());
     }
     if lines.is_empty() {
-        lines.push("The engine provided no further detail about the index.".into());
+        lines
+            .push(crate::i18n::tr("The engine provided no further detail about the index.").into());
     } else if lines.len() == stated && binary.index_status() == &Status::Partial {
-        lines.push("The engine reported no specific cause.".into());
+        lines.push(crate::i18n::tr("The engine reported no specific cause.").into());
     }
     lines.join("\n")
 }
@@ -249,8 +258,8 @@ pub fn index_details(ui: &mut Ui, binary: &BinaryState) {
         return;
     }
     ui.horizontal(|ui| {
-        widgets::subheader(ui, "Index");
-        let mut label = text::sentence_case(status.label());
+        widgets::subheader(ui, crate::i18n::tr("Index"));
+        let mut label = text::sentence_case(crate::i18n::tr(status.label()));
         if theme::status_warns(status) {
             label = format!("{} {label}", text::WARN_GLYPH);
         }
@@ -314,7 +323,7 @@ pub fn index_details(ui: &mut Ui, binary: &BinaryState) {
 /// a rule in `focus` while the list has the keyboard.
 fn header(ui: &mut Ui, state: &mut AppState, focused: bool) {
     let Some(binary) = state.binary.as_ref() else {
-        widgets::pane_header_with(ui, "Functions", "", focused, |_| {});
+        widgets::pane_header_with(ui, crate::i18n::tr("Functions"), "", focused, |_| {});
         return;
     };
     let loaded = binary.functions.len();
@@ -345,34 +354,40 @@ fn header(ui: &mut Ui, state: &mut AppState, focused: bool) {
         || (matches!(status, Status::Missing | Status::Complete) && !restored);
     let meta = if show_count { &meta } else { "" };
     let mut details = false;
-    let (_, clear) = widgets::pane_header_with(ui, "Functions", meta, focused, |ui| {
-        let mut clear = false;
-        if restored {
-            clear = badge(ui, "Filtered")
-                .on_hover_text("A saved filter hides some functions. Click to show them all.")
-                .clicked();
-        }
-        if !matches!(status, Status::Missing | Status::Complete) {
-            let mut label = text::sentence_case(&format!("{} index", status.label()));
-            if theme::status_warns(&status) {
-                label = format!("{} {label}", text::WARN_GLYPH);
+    let (_, clear) =
+        widgets::pane_header_with(ui, crate::i18n::tr("Functions"), meta, focused, |ui| {
+            let mut clear = false;
+            if restored {
+                clear = badge(ui, crate::i18n::tr("Filtered"))
+                    .on_hover_text(crate::i18n::tr(
+                        "A saved filter hides some functions. Click to show them all.",
+                    ))
+                    .clicked();
             }
-            // The badge opens Details, where every warning is whole.
-            let badge = ui
-                .add(
-                    egui::Label::new(text::caption(label).color(theme::status_color(&status)))
-                        .sense(Sense::click()),
-                )
-                .on_hover_ui(|ui| {
-                    ui.label(text::ui(index_tip(binary)));
-                });
-            details = badge.clicked();
-        }
-        if loading {
-            ui.spinner();
-        }
-        clear
-    });
+            if !matches!(status, Status::Missing | Status::Complete) {
+                let mut label = text::sentence_case(&crate::i18n::render(
+                    "{0} index",
+                    &[("0", crate::i18n::tr(status.label()).to_owned())],
+                ));
+                if theme::status_warns(&status) {
+                    label = format!("{} {label}", text::WARN_GLYPH);
+                }
+                // The badge opens Details, where every warning is whole.
+                let badge = ui
+                    .add(
+                        egui::Label::new(text::caption(label).color(theme::status_color(&status)))
+                            .sense(Sense::click()),
+                    )
+                    .on_hover_ui(|ui| {
+                        ui.label(text::ui(index_tip(binary)));
+                    });
+                details = badge.clicked();
+            }
+            if loading {
+                ui.spinner();
+            }
+            clear
+        });
     if clear {
         state.clear_filter();
     }
@@ -422,9 +437,9 @@ fn filter_row(
         let hint = format!(
             "{} ({})",
             if mode == FilterMode::Regex {
-                "Regex"
+                crate::i18n::tr("Regex")
             } else {
-                "Filter"
+                crate::i18n::tr("Filter")
             },
             text::key_hint(crate::shortcuts::FIND)
         );
@@ -432,7 +447,8 @@ fn filter_row(
         // (a field that overshoots would widen the panel every frame).
         let edit = ui
             .with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if state.filter_active() && widgets::icon_button(ui, "×", "Clear Filter").clicked()
+                if state.filter_active()
+                    && widgets::icon_button(ui, "×", crate::i18n::tr("Clear Filter")).clicked()
                 {
                     state.clear_filter();
                 }
@@ -562,8 +578,8 @@ fn column_widths(ui: &Ui, binary: &BinaryState, digits: usize) -> ([f32; 6], f32
             &code,
             &text::grouped(largest.unwrap_or(0)),
         ),
-        fit(ListColumn::Status, &caption, "Complete"),
-        fit(ListColumn::By, &caption, "Agent"),
+        fit(ListColumn::Status, &caption, crate::i18n::tr("Complete")),
+        fit(ListColumn::By, &caption, crate::i18n::tr("Agent")),
         fit(ListColumn::Flags, &caption, "TI~"),
     ];
     let name_min = text_width(ui, code, &"0".repeat(NAME_MIN_CHARS)) + pad;
@@ -653,10 +669,10 @@ fn table(ui: &mut Ui, state: &mut AppState, scroll: bool, action: &mut Option<Li
                     );
                     match column {
                         ListColumn::Flags => {
-                            response.on_hover_text("T thunk · I import name · ~ inferred start");
+                            response.on_hover_text(crate::i18n::tr("T thunk · I import name · ~ inferred start"));
                         }
                         ListColumn::Status => {
-                            response.on_hover_text("Pseudocode or stored sweep status. Blank means no status is available.");
+                            response.on_hover_text(crate::i18n::tr("Pseudocode or stored sweep status. Blank means no status is available."));
                         }
                         ListColumn::Name if !hidden.is_empty() => {
                             response.on_hover_text(format!(
@@ -711,9 +727,9 @@ fn item_action(action: ItemAction, target: ItemTarget) -> ListAction {
 
 fn address_cell(ui: &mut Ui, binary: &BinaryState, f: &FunctionRow, digits: usize) {
     let (color, provenance) = if f.start_is_observed() {
-        (DARK.observed, "Observed start")
+        (DARK.observed, crate::i18n::tr("Observed start"))
     } else {
-        (DARK.inferred, "Inferred start")
+        (DARK.inferred, crate::i18n::tr("Inferred start"))
     };
     let mut tip = format!("{} · {provenance}", text::addr(f.address));
     if let Some(confidence) = &f.confidence {
@@ -761,7 +777,9 @@ fn name_cell(ui: &mut Ui, binary: &BinaryState, index: usize) {
         && f.name.is_some()
         && shown != f.name.as_deref().unwrap_or_default()
     {
-        tip.push_str("\nPseudocode may print the symbol or a decoded spelling; filter by either");
+        tip.push_str(crate::i18n::tr(
+            "\nPseudocode may print the symbol or a decoded spelling; filter by either",
+        ));
     }
     tip.push('\n');
     tip.push_str(source.describe());
@@ -792,11 +810,14 @@ fn size_cell(ui: &mut Ui, f: &FunctionRow) {
     };
     let declared = f.extent.as_deref() == Some("declared");
     let (color, extent) = if declared {
-        (DARK.text, "declared by the file")
+        (DARK.text, crate::i18n::tr("declared by the file"))
     } else if f.extent.as_deref() == Some("next_start") {
-        (DARK.text_muted, "inferred to the next start")
+        (
+            DARK.text_muted,
+            crate::i18n::tr("inferred to the next start"),
+        )
     } else {
-        (DARK.text_muted, "reported extent")
+        (DARK.text_muted, crate::i18n::tr("reported extent"))
     };
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
         widgets::cell(ui, text::code(text::grouped(size)).color(color)).on_hover_text(format!(
@@ -808,9 +829,15 @@ fn size_cell(ui: &mut Ui, f: &FunctionRow) {
 
 fn status_tip(binary: &BinaryState, address: u64, status: &Status) -> String {
     if binary.decompiled.contains_key(&address) {
-        format!("Pseudocode {}", status.label())
+        crate::i18n::render(
+            "Pseudocode {0}",
+            &[("0", crate::i18n::tr(status.label()).to_owned())],
+        )
     } else {
-        format!("Stored sweep result · {}", status.label())
+        crate::i18n::render(
+            "Stored sweep result · {0}",
+            &[("0", crate::i18n::tr(status.label()).to_owned())],
+        )
     }
 }
 
@@ -818,7 +845,7 @@ fn status_cell(ui: &mut Ui, binary: &BinaryState, address: u64) {
     let Some(status) = binary.function_status(address) else {
         return;
     };
-    let mut label = text::sentence_case(status.label());
+    let mut label = text::sentence_case(crate::i18n::tr(status.label()));
     if theme::status_warns(status) {
         label = format!("{} {label}", text::WARN_GLYPH);
     }
@@ -836,7 +863,7 @@ fn by_cell(ui: &mut Ui, binary: &BinaryState, index: usize) {
     let mut tip = source.describe().to_string();
     match author {
         Some(by) => tip.push_str(&format!(" ({by})")),
-        None => tip.push_str("; the author is not known yet"),
+        None => tip.push_str(crate::i18n::tr("; the author is not known yet")),
     }
     let (label, color) = by_label(source, author);
     widgets::cell(ui, text::caption(label).color(color)).on_hover_text(tip);
@@ -861,13 +888,19 @@ pub fn by_label(source: NameSource, author: Option<&str>) -> (&str, egui::Color3
 pub fn flags(f: &FunctionRow) -> Vec<(char, &'static str)> {
     let mut out = Vec::new();
     if f.is_thunk() {
-        out.push(('T', "Thunk: jumps through an import"));
+        out.push(('T', crate::i18n::tr("Thunk: jumps through an import")));
     }
     if f.is_import() {
-        out.push(('I', "Import: the name comes from an import table"));
+        out.push((
+            'I',
+            crate::i18n::tr("Import: the name comes from an import table"),
+        ));
     }
     if !f.start_is_observed() {
-        out.push(('~', "Inferred start: no table of the file lists it"));
+        out.push((
+            '~',
+            crate::i18n::tr("Inferred start: no table of the file lists it"),
+        ));
     }
     out
 }

@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! The References view's Calls: a call tree rooted at the open function,
 //! Outgoing (what it calls, then what those call) or Incoming (its callers,
 //! then theirs), as one dense table with disclosure glyphs.
@@ -419,7 +420,11 @@ impl CallTrees {
         cx: &ListContext<'_>,
     ) -> Option<Action> {
         let Some((generation, binary_id)) = binary else {
-            widgets::empty_state(ui, "Open a binary to see its call trees.", None);
+            widgets::empty_state(
+                ui,
+                crate::i18n::tr("Open a binary to see its call trees."),
+                None,
+            );
             return None;
         };
         let ctx = ui.ctx().clone();
@@ -435,8 +440,12 @@ impl CallTrees {
             for direction in CallDirection::ALL {
                 if widgets::sub_tab(ui, self.direction == direction, direction.label())
                     .on_hover_text(match direction {
-                        CallDirection::Outgoing => "The functions it calls, and theirs",
-                        CallDirection::Incoming => "The functions that call it, and theirs",
+                        CallDirection::Outgoing => {
+                            crate::i18n::tr("The functions it calls, and theirs")
+                        }
+                        CallDirection::Incoming => {
+                            crate::i18n::tr("The functions that call it, and theirs")
+                        }
                     })
                     .clicked()
                 {
@@ -448,8 +457,8 @@ impl CallTrees {
                     && function.is_some()
                     && function != self.root
                     && ui
-                        .add(widgets::small_action("Open Function"))
-                        .on_hover_text("Root the tree at the open function")
+                        .add(widgets::small_action(crate::i18n::tr("Open Function")))
+                        .on_hover_text(crate::i18n::tr("Root the tree at the open function"))
                         .clicked();
                 // The root's row carries its level's status.
                 if self.tree().levels.busy() {
@@ -462,7 +471,11 @@ impl CallTrees {
             self.set_root(function);
         }
         let Some(root) = self.root else {
-            widgets::empty_state(ui, "Select a function to see its call tree.", None);
+            widgets::empty_state(
+                ui,
+                crate::i18n::tr("Select a function to see its call tree."),
+                None,
+            );
             return None;
         };
         let direction = self.direction;
@@ -516,12 +529,17 @@ impl CallTrees {
             .fold(0.0, f32::max);
         let columns = [
             ListColumn::new(
-                "Function",
+                crate::i18n::tr("Function"),
                 Col::flex(widest + tokens::S6, GLYPH_W + measure.mono(10)),
             ),
             ListColumn::new(
-                "Address",
-                Col::fixed(measure.mono(digits).max(measure.caption(ui, "Address"))).optional(1),
+                crate::i18n::tr("Address"),
+                Col::fixed(
+                    measure
+                        .mono(digits)
+                        .max(measure.caption(ui, crate::i18n::tr("Address"))),
+                )
+                .optional(1),
             ),
         ];
         let mut toggled = None;
@@ -684,7 +702,16 @@ impl TreeView<'_> {
                 Some(entry) => reference_name(self.cx, entry),
                 None => (String::new(), None),
             },
-            RowKind::Loading => (format!("Reading {many}{}", text::ELLIPSIS), None),
+            RowKind::Loading => (
+                crate::i18n::render(
+                    "Reading {many}{0}",
+                    &[
+                        ("many", format!("{many}")),
+                        ("0", format!("{}", text::ELLIPSIS)),
+                    ],
+                ),
+                None,
+            ),
             RowKind::Empty => {
                 let level = row.parent.and_then(|parent| self.levels.get(parent));
                 let text = match level.and_then(|level| level.status.as_ref()) {
@@ -697,9 +724,13 @@ impl TreeView<'_> {
                 (text, None)
             }
             RowKind::Failed(message) => (text::error_text(message).message, None),
-            RowKind::More(Some(left)) => {
-                (format!("{} more", text::counted(*left, one, many)), None)
-            }
+            RowKind::More(Some(left)) => (
+                crate::i18n::render(
+                    "{0} more",
+                    &[("0", format!("{}", text::counted(*left, one, many)))],
+                ),
+                None,
+            ),
             RowKind::More(None) => (format!("More {many}"), None),
         }
     }
@@ -851,7 +882,10 @@ impl TreeView<'_> {
             }
             RowKind::Failed(raw) => {
                 ui.add_space(GLYPH_W);
-                if ui.add(widgets::small_action("Retry")).clicked() {
+                if ui
+                    .add(widgets::small_action(crate::i18n::tr("Retry")))
+                    .clicked()
+                {
                     pick = Some(CellPick::Meta);
                 }
                 cell(ui, text::caption(name).color(DARK.bad), Some(raw));
@@ -860,7 +894,7 @@ impl TreeView<'_> {
                 ui.add_space(GLYPH_W);
                 if ui
                     .add(widgets::small_action(name))
-                    .on_hover_text("Read the next page")
+                    .on_hover_text(crate::i18n::tr("Read the next page"))
                     .clicked()
                 {
                     pick = Some(CellPick::Meta);
@@ -897,7 +931,7 @@ impl TreeView<'_> {
             tip.push_str(&format!(" · {kind}"));
         }
         let Some(entry) = self.entry(index) else {
-            tip.push_str("\nRoot of the tree");
+            tip.push_str(crate::i18n::tr("\nRoot of the tree"));
             self.level_tip(index, &mut tip);
             return tip;
         };
@@ -920,7 +954,7 @@ impl TreeView<'_> {
             ));
         }
         self.level_tip(index, &mut tip);
-        tip.push_str("\nInferred from decoded instructions");
+        tip.push_str(crate::i18n::tr("\nInferred from decoded instructions"));
         tip
     }
 
@@ -932,7 +966,7 @@ impl TreeView<'_> {
             let (_, many) = self.direction.noun();
             tip.push_str(&format!(
                 "\n{} {many}: the engine's index is bounded",
-                text::sentence_case(status.label())
+                text::sentence_case(crate::i18n::tr(status.label()))
             ));
         }
         for warning in &level.warnings {

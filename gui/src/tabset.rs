@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! Tab colors, groups and order, kept apart from the documents so the
 //! rules can be tested without a window.
 
@@ -286,14 +287,14 @@ impl TagColor {
 
     pub fn label(self) -> &'static str {
         match self {
-            TagColor::Red => "Red",
-            TagColor::Orange => "Orange",
-            TagColor::Yellow => "Yellow",
-            TagColor::Green => "Green",
-            TagColor::Teal => "Teal",
-            TagColor::Blue => "Blue",
-            TagColor::Purple => "Purple",
-            TagColor::Gray => "Gray",
+            TagColor::Red => crate::i18n::tr("Red"),
+            TagColor::Orange => crate::i18n::tr("Orange"),
+            TagColor::Yellow => crate::i18n::tr("Yellow"),
+            TagColor::Green => crate::i18n::tr("Green"),
+            TagColor::Teal => crate::i18n::tr("Teal"),
+            TagColor::Blue => crate::i18n::tr("Blue"),
+            TagColor::Purple => crate::i18n::tr("Purple"),
+            TagColor::Gray => crate::i18n::tr("Gray"),
         }
     }
 

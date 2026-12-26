@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! What Quick Open and Go to read besides the function list: the image's
 //! segments (to check addresses), its imports and exports, and the
 //! bookmarks. Read once per binary on a background thread; the bookmarks
@@ -80,7 +81,7 @@ pub(super) fn load(
     let Some(summary) = summary else {
         index
             .notes
-            .push("No segment table: addresses are not checked.".into());
+            .push(crate::i18n::tr("No segment table: addresses are not checked.").into());
         return Ok(index);
     };
     let segments = Segments::from_summary(&summary);

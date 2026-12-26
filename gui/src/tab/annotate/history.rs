@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! Undo and redo of this tab's own annotation edits, one history per
 //! binary.
 //!
@@ -32,16 +33,16 @@ impl Direction {
     /// The verb for notices: "Undo", "Redo".
     pub(super) fn verb(self) -> &'static str {
         match self {
-            Direction::Undo => "Undo",
-            Direction::Redo => "Redo",
+            Direction::Undo => crate::i18n::tr("Undo"),
+            Direction::Redo => crate::i18n::tr("Redo"),
         }
     }
 
     /// The notice after the change was taken back or made again.
     pub(super) fn done(self) -> &'static str {
         match self {
-            Direction::Undo => "Undone",
-            Direction::Redo => "Redone",
+            Direction::Undo => crate::i18n::tr("Undone"),
+            Direction::Redo => crate::i18n::tr("Redone"),
         }
     }
 }

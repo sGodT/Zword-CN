@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! Annotations: the editor popup for any item (a function, a local, a
 //! global or label, an address comment), the names and comments the code
 //! views show, and keeping them current.
@@ -628,7 +629,10 @@ impl Tab {
                                 .iter()
                                 .any(|row| row.kind != kind || Some(&row.key) != query.key.as_ref())
                         {
-                            return Err("The annotation could not be read in full.".into());
+                            return Err(crate::i18n::tr(
+                                "The annotation could not be read in full.",
+                            )
+                            .into());
                         }
                         prefill.revision = Some(page.revision);
                         let value = page.entries.into_iter().next().map(|row| row.value);
@@ -937,8 +941,8 @@ impl Tab {
         let Some(change) = change else {
             self.annotate.queued.clear();
             let notice = match direction {
-                Direction::Undo => "Nothing to undo",
-                Direction::Redo => "Nothing to redo",
+                Direction::Undo => crate::i18n::tr("Nothing to undo"),
+                Direction::Redo => crate::i18n::tr("Nothing to redo"),
             };
             widgets::flash(ctx, notice);
             return;
@@ -1123,7 +1127,7 @@ fn editor_title(target: &AnnotationTarget, fields: EditorFields, prefill: &Prefi
             format!("Comment on {}", prefill.name)
         }
         (AnnotationTarget::Function(_), EditorFields::Name) => {
-            format!("Rename Function {}", prefill.name)
+            crate::i18n::render("Rename Function {0}", &[("0", format!("{}", prefill.name))])
         }
         (AnnotationTarget::Local { name, .. }, _) => format!("Rename Local {name}"),
         (AnnotationTarget::Global(address), _) => {
@@ -1149,7 +1153,9 @@ fn saved_notice(save: &AnnotationSave) -> String {
             format!("Removed the name of {}", save.start.name)
         }
         (Some(rename), None) => name(rename),
-        (None, Some(comment)) if comment.is_empty() => "Comment removed".to_owned(),
+        (None, Some(comment)) if comment.is_empty() => {
+            crate::i18n::tr("Comment removed").to_owned()
+        }
         (None, Some(_)) => match &save.target {
             AnnotationTarget::AddressComment(address) => {
                 format!("Comment saved at {}", text::addr(*address))

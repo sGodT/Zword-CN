@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! The tab strip under the toolbar: square File tabs with a thin group
 //! stripe, drag to reorder, middle-click to close, a context menu per tab
 //! and per group. With dozens of tabs the row shows whole tabs only, with
@@ -44,10 +45,10 @@ impl TabState {
     pub fn note(self) -> &'static str {
         match self {
             TabState::Live => "",
-            TabState::Dormant => "not loaded",
-            TabState::Loading => "loading",
-            TabState::Failed => "failed",
-            TabState::Analyzing(_) => "analyzing",
+            TabState::Dormant => crate::i18n::tr("not loaded"),
+            TabState::Loading => crate::i18n::tr("loading"),
+            TabState::Failed => crate::i18n::tr("failed"),
+            TabState::Analyzing(_) => crate::i18n::tr("analyzing"),
         }
     }
 
@@ -66,12 +67,15 @@ impl TabState {
     /// The state in a few words (tooltips, accessibility).
     pub fn describe(self) -> String {
         match self {
-            TabState::Live => "Loaded".into(),
-            TabState::Dormant => "Not loaded: opens when shown".into(),
-            TabState::Loading => "Loading".into(),
-            TabState::Failed => "Could not be opened".into(),
-            TabState::Analyzing(Some(done)) => format!("Analyzing, {} done", text::percent(done)),
-            TabState::Analyzing(None) => "Analyzing".into(),
+            TabState::Live => crate::i18n::tr("Loaded").into(),
+            TabState::Dormant => crate::i18n::tr("Not loaded: opens when shown").into(),
+            TabState::Loading => crate::i18n::tr("Loading").into(),
+            TabState::Failed => crate::i18n::tr("Could not be opened").into(),
+            TabState::Analyzing(Some(done)) => crate::i18n::render(
+                "Analyzing, {0} done",
+                &[("0", format!("{}", text::percent(done)))],
+            ),
+            TabState::Analyzing(None) => crate::i18n::tr("Analyzing").into(),
         }
     }
 }
@@ -814,7 +818,7 @@ fn group_menu(
         *renaming = (group.id, group.name.clone());
     }
     ui.horizontal(|ui| {
-        ui.label(text::ui("Name"));
+        ui.label(text::ui(crate::i18n::tr("Name")));
         let edit = ui.add(egui::TextEdit::singleline(&mut renaming.1).desired_width(140.0));
         if edit.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
             actions.push(StripAction::RenameGroup(
@@ -824,12 +828,12 @@ fn group_menu(
             ui.close();
         }
     });
-    if ui.button("Rename").clicked() {
+    if ui.button(crate::i18n::tr("Rename")).clicked() {
         let name = renaming.1.trim().to_owned();
         actions.push(StripAction::RenameGroup(group.id, name));
         ui.close();
     }
-    ui.menu_button("Color", |ui| {
+    ui.menu_button(crate::i18n::tr("Color"), |ui| {
         for color in TagColor::ALL {
             if color_button(ui, color, color == group.color).clicked() {
                 actions.push(StripAction::GroupColor(group.id, color));
@@ -840,20 +844,20 @@ fn group_menu(
     widgets::rule(ui);
     if ui
         .button(if group.collapsed {
-            "Expand"
+            crate::i18n::tr("Expand")
         } else {
-            "Collapse"
+            crate::i18n::tr("Collapse")
         })
         .clicked()
     {
         actions.push(StripAction::ToggleGroup(group.id));
         ui.close();
     }
-    if ui.button("Ungroup").clicked() {
+    if ui.button(crate::i18n::tr("Ungroup")).clicked() {
         actions.push(StripAction::UngroupAll(group.id));
         ui.close();
     }
-    if ui.button("Close Group").clicked() {
+    if ui.button(crate::i18n::tr("Close Group")).clicked() {
         actions.push(StripAction::CloseGroup(group.id));
         ui.close();
     }
@@ -988,7 +992,7 @@ fn tab_cell(
         }
     }
     let name = if tab.session {
-        format!("{} (agent session)", tab.label)
+        crate::i18n::render("{0} (agent session)", &[("0", format!("{}", tab.label))])
     } else {
         tab.label.clone()
     };
@@ -1070,29 +1074,36 @@ impl MenuTab {
 /// it is listed.
 pub fn tab_menu(ui: &mut Ui, tab: MenuTab, groups: &[StripGroup], actions: &mut Vec<StripAction>) {
     let index = tab.index;
-    if ui.button("Close Tab").clicked() {
+    if ui.button(crate::i18n::tr("Close Tab")).clicked() {
         actions.push(StripAction::Close(index));
         ui.close();
     }
-    if ui.button("Close Other Tabs").clicked() {
+    if ui.button(crate::i18n::tr("Close Other Tabs")).clicked() {
         actions.push(StripAction::CloseOthers(index));
         ui.close();
     }
-    if ui.button("Compare With…").clicked() {
+    if ui.button(crate::i18n::tr("Compare With…")).clicked() {
         actions.push(StripAction::CompareWith(index));
         ui.close();
     }
     widgets::rule(ui);
     if ui
-        .button(if tab.pinned { "Unpin Tab" } else { "Pin Tab" })
+        .button(if tab.pinned {
+            crate::i18n::tr("Unpin Tab")
+        } else {
+            crate::i18n::tr("Pin Tab")
+        })
         .clicked()
     {
         actions.push(StripAction::Pin(index));
         ui.close();
     }
-    ui.menu_button("Color", |ui| {
+    ui.menu_button(crate::i18n::tr("Color"), |ui| {
         if ui
-            .add(egui::Button::selectable(tab.color.is_none(), "None"))
+            .add(egui::Button::selectable(
+                tab.color.is_none(),
+                crate::i18n::tr("None"),
+            ))
             .clicked()
         {
             actions.push(StripAction::Color(index, None));
@@ -1105,8 +1116,8 @@ pub fn tab_menu(ui: &mut Ui, tab: MenuTab, groups: &[StripGroup], actions: &mut 
             }
         }
     });
-    ui.menu_button("Group", |ui| {
-        if ui.button("New Group with Tab").clicked() {
+    ui.menu_button(crate::i18n::tr("Group"), |ui| {
+        if ui.button(crate::i18n::tr("New Group with Tab")).clicked() {
             actions.push(StripAction::NewGroup(index));
             ui.close();
         }
@@ -1118,7 +1129,7 @@ pub fn tab_menu(ui: &mut Ui, tab: MenuTab, groups: &[StripGroup], actions: &mut 
                 ui.close();
             }
         }
-        if tab.group.is_some() && ui.button("Remove from Group").clicked() {
+        if tab.group.is_some() && ui.button(crate::i18n::tr("Remove from Group")).clicked() {
             actions.push(StripAction::Ungroup(index));
             ui.close();
         }
@@ -1267,7 +1278,7 @@ fn all_tabs(
     );
     widgets::focus_ring(ui, &response);
     response.widget_info(|| WidgetInfo::labeled(Role::Button, true, label));
-    let response = response.on_hover_text("All tabs");
+    let response = response.on_hover_text(crate::i18n::tr("All tabs"));
     let mut shown = false;
     egui::Popup::menu(&response).show(|ui| {
         shown = true;
@@ -1301,7 +1312,7 @@ fn list_body(
     });
     let edit = ui.add(
         egui::TextEdit::singleline(&mut list.filter)
-            .hint_text("Filter tabs")
+            .hint_text(crate::i18n::tr("Filter tabs"))
             .desired_width(f32::INFINITY),
     );
     if opened {
@@ -1331,7 +1342,7 @@ fn list_body(
     }
     widgets::rule(ui);
     if matches.is_empty() {
-        ui.label(text::caption("No tab matches."));
+        ui.label(text::caption(crate::i18n::tr("No tab matches.")));
         return;
     }
     let cursor = list.cursor;
@@ -1420,7 +1431,7 @@ fn list_row(
         tail.push((group.name.clone(), group.color.color()));
     }
     if tab.pinned {
-        tail.push(("Pinned".to_owned(), DARK.text_muted));
+        tail.push((crate::i18n::tr("Pinned").to_owned(), DARK.text_muted));
     }
     for (label, color) in tail {
         let galley = painter.layout_no_wrap(label, fonts::caption(), color);

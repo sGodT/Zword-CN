@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! Agent sessions: discovery, the Agents sidebar, per-tab agent counts,
 //! and agent navigation to files that open in tabs following a session.
 
@@ -335,10 +336,15 @@ impl ZwordApp {
                     ui.set_max_width(NOTICE_WIDTH);
                     ui.label(crate::theme::text::ui(&notice.text));
                     ui.horizontal(|ui| {
-                        if target.is_some() && ui.add(widgets::action("Show")).clicked() {
+                        if target.is_some()
+                            && ui.add(widgets::action(crate::i18n::tr("Show"))).clicked()
+                        {
                             show = true;
                         }
-                        if ui.add(widgets::action("Dismiss")).clicked() {
+                        if ui
+                            .add(widgets::action(crate::i18n::tr("Dismiss")))
+                            .clicked()
+                        {
                             dismiss = true;
                         }
                     });
@@ -379,16 +385,16 @@ impl ZwordApp {
             if let Some(target) = self.tab_for_navigation(&binary) {
                 self.tabs[target].navigate_to(navigation);
                 let label = self.tab_label(target);
-                self.tabs[index]
-                    .state
-                    .activity
-                    .log(format!("Agent navigation shown in tab {label}"));
+                self.tabs[index].state.activity.log(crate::i18n::render(
+                    "Agent navigation shown in tab {label}",
+                    &[("label", format!("{label}"))],
+                ));
                 continue;
             }
             let at = self.open_session_tab(index, session, navigation);
-            self.tabs[index].state.activity.log(format!(
-                "Agent opened artifact {} in a new tab",
-                &binary[..8]
+            self.tabs[index].state.activity.log(crate::i18n::render(
+                "Agent opened artifact {0} in a new tab",
+                &[("0", format!("{}", &binary[..8]))],
             ));
             if self.settings.follow_agents {
                 self.activate(at);

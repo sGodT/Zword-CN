@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! The item menu contract: one context menu for every item a view shows
 //! (an address, a function, a code line, a name, a string), with the same
 //! entries, order and key hints everywhere.
@@ -105,26 +106,26 @@ impl ItemAction {
     /// The entry's label (Title Case; "…" when it asks for more input).
     pub fn label(self) -> &'static str {
         match self {
-            ItemAction::Select => "Select",
-            ItemAction::Follow => "Follow",
-            ItemAction::StepInto => "Step Into",
-            ItemAction::Decompile => "Jump to Pseudocode",
-            ItemAction::Rename => "Rename…",
-            ItemAction::Comment => "Comment…",
-            ItemAction::SetType => "Set Type…",
-            ItemAction::Xrefs => "Xrefs",
-            ItemAction::ValueOrigin => "Where Does This Come From",
-            ItemAction::ValueUses => "Where Does It Go",
-            ItemAction::CallerArgs => "Values Passed by Callers",
-            ItemAction::CopyAddress => "Copy Address",
-            ItemAction::CopyLine => "Copy Line",
-            ItemAction::CopyName => "Copy Name",
-            ItemAction::CopyFunction => "Copy Function",
-            ItemAction::Bookmark => "Bookmark",
-            ItemAction::OpenInHex => "Open in Hex",
-            ItemAction::ShowInGraph => "Show in Graph",
-            ItemAction::DefineFunction => "Create Function Here",
-            ItemAction::AskAgent => "Ask Agent About This",
+            ItemAction::Select => crate::i18n::tr("Select"),
+            ItemAction::Follow => crate::i18n::tr("Follow"),
+            ItemAction::StepInto => crate::i18n::tr("Step Into"),
+            ItemAction::Decompile => crate::i18n::tr("Jump to Pseudocode"),
+            ItemAction::Rename => crate::i18n::tr("Rename…"),
+            ItemAction::Comment => crate::i18n::tr("Comment…"),
+            ItemAction::SetType => crate::i18n::tr("Set Type…"),
+            ItemAction::Xrefs => crate::i18n::tr("Xrefs"),
+            ItemAction::ValueOrigin => crate::i18n::tr("Where Does This Come From"),
+            ItemAction::ValueUses => crate::i18n::tr("Where Does It Go"),
+            ItemAction::CallerArgs => crate::i18n::tr("Values Passed by Callers"),
+            ItemAction::CopyAddress => crate::i18n::tr("Copy Address"),
+            ItemAction::CopyLine => crate::i18n::tr("Copy Line"),
+            ItemAction::CopyName => crate::i18n::tr("Copy Name"),
+            ItemAction::CopyFunction => crate::i18n::tr("Copy Function"),
+            ItemAction::Bookmark => crate::i18n::tr("Bookmark"),
+            ItemAction::OpenInHex => crate::i18n::tr("Open in Hex"),
+            ItemAction::ShowInGraph => crate::i18n::tr("Show in Graph"),
+            ItemAction::DefineFunction => crate::i18n::tr("Create Function Here"),
+            ItemAction::AskAgent => crate::i18n::tr("Ask Agent About This"),
         }
     }
 

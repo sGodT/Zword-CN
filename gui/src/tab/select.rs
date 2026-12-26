@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! Code selections and Copy. A Shift-click or a drag in the pseudocode or
 //! the disassembly picks a range of lines or instructions; Copy (⌘C or
 //! Edit, Copy) puts the range on the clipboard, else the cursor's line,
@@ -348,7 +349,7 @@ impl Tab {
                 if let Some(line) = view.selected_line.filter(|&line| line < view.lines().len()) {
                     return Some(Copied {
                         text: self.pseudocode_text(line..=line)?,
-                        notice: "Copied line".into(),
+                        notice: crate::i18n::tr("Copied line").into(),
                     });
                 }
                 let count = view.lines().len();
@@ -364,7 +365,7 @@ impl Tab {
                 {
                     return Some(Copied {
                         text: self.disassembly_text(index..=index, CopyLabels::Inside)?,
-                        notice: "Copied line".into(),
+                        notice: crate::i18n::tr("Copied line").into(),
                     });
                 }
                 let count = view.instructions.len();

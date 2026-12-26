@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! The Types view: the binary's stored types (`types`) as one searchable,
 //! paged list of structs, unions, enums, typedefs, function signatures,
 //! variable and global types, and the platform's built-in library. The
@@ -343,7 +344,7 @@ impl TypesView {
         cx: &ListContext<'_>,
     ) -> Option<TypesEvent> {
         let Some((generation, binary_id)) = binary else {
-            widgets::empty_state(ui, "Open a binary to see its types.", None);
+            widgets::empty_state(ui, crate::i18n::tr("Open a binary to see its types."), None);
             return None;
         };
         let ctx = ui.ctx().clone();
@@ -362,7 +363,9 @@ impl TypesView {
             let mut retry = false;
             ui.horizontal(|ui| {
                 error_line(ui, &message);
-                retry = ui.add(widgets::small_action("Retry")).clicked();
+                retry = ui
+                    .add(widgets::small_action(crate::i18n::tr("Retry")))
+                    .clicked();
             });
             if retry {
                 self.request(&ctx, worker, binary_id, offset);
@@ -377,7 +380,9 @@ impl TypesView {
                 if let Some(next) = self.next
                     && self.pending.is_none()
                     && self.error.is_none()
-                    && ui.add(widgets::small_action("Load next page")).clicked()
+                    && ui
+                        .add(widgets::small_action(crate::i18n::tr("Load next page")))
+                        .clicked()
                 {
                     self.request(&ctx, worker, binary_id, next);
                 }
@@ -392,7 +397,7 @@ impl TypesView {
                     (Some(message), _) => message.clone(),
                     (None, false) => format!("No types match \u{201c}{}\u{201d}.", self.applied),
                     (None, true) if self.filter == TypeFilter::All => {
-                        "No types are stored. New Type… defines one; Set Type… (Y) applies one to a variable, a function or a global.".to_owned()
+                        crate::i18n::tr("No types are stored. New Type… defines one; Set Type… (Y) applies one to a variable, a function or a global.").to_owned()
                     }
                     (None, true) => format!("No {} are stored.", self.filter.label().to_lowercase()),
                 };
@@ -449,8 +454,10 @@ impl TypesView {
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 new = ui
-                    .add(widgets::small_action("New Type…"))
-                    .on_hover_text("Write a struct, union, enum or typedef in C")
+                    .add(widgets::small_action(crate::i18n::tr("New Type…")))
+                    .on_hover_text(crate::i18n::tr(
+                        "Write a struct, union, enum or typedef in C",
+                    ))
                     .clicked();
             });
         });
@@ -474,7 +481,7 @@ impl TypesView {
         let mut now = false;
         let output = egui::TextEdit::singleline(&mut self.search)
             .id(ui.make_persistent_id("types_search"))
-            .hint_text(text::caption("Search types by name"))
+            .hint_text(text::caption(crate::i18n::tr("Search types by name")))
             .font(egui::TextStyle::Monospace)
             .desired_width(ui.available_width())
             .show(ui);
@@ -522,54 +529,65 @@ impl TypesView {
         let source_width = TypeSource::ALL
             .iter()
             .map(|source| source_text(*source))
-            .chain(["Source".to_owned()])
+            .chain([crate::i18n::tr("Source").to_owned()])
             .map(|label| measure.caption(ui, &label))
             .fold(0.0, f32::max);
         let columns = [
             ListColumn::new(
-                "Kind",
+                crate::i18n::tr("Kind"),
                 Col::fixed(
                     measure
-                        .caption(ui, "debug file")
-                        .max(measure.caption(ui, "Kind")),
+                        .caption(ui, crate::i18n::tr("debug file"))
+                        .max(measure.caption(ui, crate::i18n::tr("Kind"))),
                 ),
             ),
             // A function's name whole before who stored it: By leaves
             // first, then Size; the provenance mark stays longest.
             ListColumn::new(
-                "Name",
+                crate::i18n::tr("Name"),
                 Col::flex(
                     measure.mono(widest) + tokens::S4,
                     measure.mono(widest.clamp(10, NAME_MIN_CHARS)),
                 ),
             ),
-            ListColumn::new("Size", Col::fixed(measure.mono(6)).optional(2)).numeric(),
-            ListColumn::new("Source", Col::fixed(source_width).optional(3)),
             ListColumn::new(
-                "By",
-                Col::fixed(measure.caption(ui, "agent name")).optional(1),
+                crate::i18n::tr("Size"),
+                Col::fixed(measure.mono(6)).optional(2),
+            )
+            .numeric(),
+            ListColumn::new(
+                crate::i18n::tr("Source"),
+                Col::fixed(source_width).optional(3),
+            ),
+            ListColumn::new(
+                crate::i18n::tr("By"),
+                Col::fixed(measure.caption(ui, crate::i18n::tr("agent name"))).optional(1),
             ),
         ];
         let rows = &self.rows;
         let mut own: Option<(usize, OwnEntry)> = None;
-        let own_width = measure.caption(ui, "Copy Declaration") + tokens::S6;
+        let own_width = measure.caption(ui, crate::i18n::tr("Copy Declaration")) + tokens::S6;
         let mut own_menu = |ui: &mut Ui, index: usize| {
             let Some(row) = rows.get(index) else {
                 return;
             };
             if row.editable()
                 && row.source != TypeSource::Builtin
-                && ui.button(text::ui("Edit…")).clicked()
+                && ui.button(text::ui(crate::i18n::tr("Edit…"))).clicked()
             {
                 own = Some((index, OwnEntry::Edit));
             }
-            if set_type_applies(row) && ui.button(text::ui("Set Type…")).clicked() {
+            if set_type_applies(row) && ui.button(text::ui(crate::i18n::tr("Set Type…"))).clicked()
+            {
                 own = Some((index, OwnEntry::SetType));
             }
-            if ui.button(text::ui("Copy Declaration")).clicked() {
+            if ui
+                .button(text::ui(crate::i18n::tr("Copy Declaration")))
+                .clicked()
+            {
                 own = Some((index, OwnEntry::CopyDecl));
             }
-            if row.removable() && ui.button(text::ui("Remove…")).clicked() {
+            if row.removable() && ui.button(text::ui(crate::i18n::tr("Remove…"))).clicked() {
                 own = Some((index, OwnEntry::Remove));
             }
         };
@@ -696,15 +714,23 @@ impl TypesView {
         ui.horizontal(|ui| {
             if row.editable()
                 && row.source != TypeSource::Builtin
-                && ui.add(widgets::small_action("Edit…")).clicked()
+                && ui
+                    .add(widgets::small_action(crate::i18n::tr("Edit…")))
+                    .clicked()
             {
                 event = Some(TypesEvent::Edit(row.clone()));
             }
-            if set_type_applies(&row) && ui.add(widgets::small_action("Set Type…")).clicked() {
+            if set_type_applies(&row)
+                && ui
+                    .add(widgets::small_action(crate::i18n::tr("Set Type…")))
+                    .clicked()
+            {
                 event = Some(TypesEvent::SetType(row.clone()));
             }
             if let Some(address) = row.address
-                && ui.add(widgets::small_action("Go To")).clicked()
+                && ui
+                    .add(widgets::small_action(crate::i18n::tr("Go To")))
+                    .clicked()
             {
                 event = Some(TypesEvent::GoTo {
                     address,
@@ -712,7 +738,11 @@ impl TypesView {
                         .then_some(address),
                 });
             }
-            if row.removable() && ui.add(widgets::small_action("Remove…")).clicked() {
+            if row.removable()
+                && ui
+                    .add(widgets::small_action(crate::i18n::tr("Remove…")))
+                    .clicked()
+            {
                 self.ask_remove(row.clone());
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -770,7 +800,13 @@ impl TypesView {
     ) -> Option<TypesEvent> {
         let removing = self.removing.is_some();
         let keys = self.focused;
-        let pressed = widgets::confirm_buttons(ui, "Cancel", "Remove", !removing, keys);
+        let pressed = widgets::confirm_buttons(
+            ui,
+            crate::i18n::tr("Cancel"),
+            crate::i18n::tr("Remove"),
+            !removing,
+            keys,
+        );
         let escape = keys
             && widgets::is_front_dialog(ui)
             && ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape));

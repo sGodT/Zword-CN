@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! Detached windows: the Agents sidebar, the Log and the graph, each in its
 //! own OS window (Window > Agents, Log or Graph in Separate Window).
 //!
@@ -45,9 +46,9 @@ impl Detachable {
     /// The window's title, and the name its QA shots carry.
     pub(super) fn title(self) -> &'static str {
         match self {
-            Detachable::Agents => "Agents",
-            Detachable::Log => "Log",
-            Detachable::Graph => "Graph",
+            Detachable::Agents => crate::i18n::tr("Agents"),
+            Detachable::Log => crate::i18n::tr("Log"),
+            Detachable::Graph => crate::i18n::tr("Graph"),
         }
     }
 
@@ -422,7 +423,9 @@ fn read_monitors(frame: &eframe::Frame) -> Option<Vec<Monitor>> {
             let scale = monitor.scale_factor();
             let position = monitor.position().to_logical::<f64>(scale);
             let size = monitor.size().to_logical::<f64>(scale);
-            let name = monitor.name().unwrap_or_else(|| "Display".to_owned());
+            let name = monitor
+                .name()
+                .unwrap_or_else(|| crate::i18n::tr("Display").to_owned());
             Monitor {
                 key: format!("{name} {:.0}x{:.0}", size.width, size.height),
                 rect: Rect::from_min_size(
@@ -551,7 +554,10 @@ impl ZwordApp {
                 if let Some(tab) = self.tabs.get_mut(self.active)
                     && !tab.toggle_pinned_pseudocode()
                 {
-                    widgets::flash(ctx, "Nothing to pin until the pseudocode is in");
+                    widgets::flash(
+                        ctx,
+                        crate::i18n::tr("Nothing to pin until the pseudocode is in"),
+                    );
                 }
                 return true;
             }
@@ -787,7 +793,7 @@ impl ZwordApp {
     ) -> Option<String> {
         let graph = match self.tabs.get_mut(self.active) {
             Some(tab) => tab.graph_window_view(),
-            None => Err("No file is open.".to_owned()),
+            None => Err(crate::i18n::tr("No file is open.").to_owned()),
         };
         let mut channel = lock(shared);
         let same = match (&channel.shown.graph, &graph) {
@@ -891,7 +897,7 @@ fn opening_builder(
             bounds.y,
             match &placement.monitor {
                 Some(monitor) if !placement.bounds.is_empty() => format!("saved on {monitor}"),
-                _ => "beside the main window".to_owned(),
+                _ => crate::i18n::tr("beside the main window").to_owned(),
             }
         );
         builder = builder

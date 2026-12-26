@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! Keyboard-first navigation over the current binary and its MCP indexes:
 //! Quick Open (names, addresses, strings), Go to (an address expression,
 //! checked against the segments) and the command palette (`>`).
@@ -205,18 +206,18 @@ enum HitKind {
 impl HitKind {
     fn label(self) -> &'static str {
         match self {
-            HitKind::Function => "Function",
-            HitKind::Index => "Index",
-            HitKind::Inside => "Inside",
-            HitKind::String => "String",
-            HitKind::Bytes => "Bytes",
-            HitKind::Data => "Data",
-            HitKind::Import => "Import",
-            HitKind::Export => "Export",
-            HitKind::Bookmark => "Bookmark",
-            HitKind::Recent => "Recent",
+            HitKind::Function => crate::i18n::tr("Function"),
+            HitKind::Index => crate::i18n::tr("Index"),
+            HitKind::Inside => crate::i18n::tr("Inside"),
+            HitKind::String => crate::i18n::tr("String"),
+            HitKind::Bytes => crate::i18n::tr("Bytes"),
+            HitKind::Data => crate::i18n::tr("Data"),
+            HitKind::Import => crate::i18n::tr("Import"),
+            HitKind::Export => crate::i18n::tr("Export"),
+            HitKind::Bookmark => crate::i18n::tr("Bookmark"),
+            HitKind::Recent => crate::i18n::tr("Recent"),
             HitKind::Tab => "Tab",
-            HitKind::Command => "Command",
+            HitKind::Command => crate::i18n::tr("Command"),
         }
     }
 
@@ -231,18 +232,18 @@ impl HitKind {
 
     fn describe(self) -> &'static str {
         match self {
-            HitKind::Function => "A function in the loaded list",
-            HitKind::Index => "A function from the engine's wider index",
-            HitKind::Inside => "An instruction inside this function",
-            HitKind::String => "A string in the file",
-            HitKind::Bytes => "Bytes at this address",
-            HitKind::Data => "Data no function holds",
-            HitKind::Import => "An import, at the stub or slot it binds",
-            HitKind::Export => "An export of this file",
-            HitKind::Bookmark => "A bookmark",
-            HitKind::Recent => "A place visited in this tab",
-            HitKind::Tab => "An open tab",
-            HitKind::Command => "A menu command",
+            HitKind::Function => crate::i18n::tr("A function in the loaded list"),
+            HitKind::Index => crate::i18n::tr("A function from the engine's wider index"),
+            HitKind::Inside => crate::i18n::tr("An instruction inside this function"),
+            HitKind::String => crate::i18n::tr("A string in the file"),
+            HitKind::Bytes => crate::i18n::tr("Bytes at this address"),
+            HitKind::Data => crate::i18n::tr("Data no function holds"),
+            HitKind::Import => crate::i18n::tr("An import, at the stub or slot it binds"),
+            HitKind::Export => crate::i18n::tr("An export of this file"),
+            HitKind::Bookmark => crate::i18n::tr("A bookmark"),
+            HitKind::Recent => crate::i18n::tr("A place visited in this tab"),
+            HitKind::Tab => crate::i18n::tr("An open tab"),
+            HitKind::Command => crate::i18n::tr("A menu command"),
         }
     }
 
@@ -353,8 +354,11 @@ impl Hit {
             address: Some(address),
             ..Self::new(
                 HitKind::Bytes,
-                "Read bytes".into(),
-                format!("Read 64 bytes at {}", text::addr(address)),
+                crate::i18n::tr("Read bytes").into(),
+                crate::i18n::render(
+                    "Read 64 bytes at {0}",
+                    &[("0", format!("{}", text::addr(address)))],
+                ),
                 Some(QuickOpenAction::Bytes {
                     address,
                     length: 64,
@@ -379,7 +383,7 @@ impl Hit {
         let title = text::display_label(&title);
         let tip = match row.address {
             Some(_) => title.clone(),
-            None => "There is no mapped address for this string.".into(),
+            None => crate::i18n::tr("There is no mapped address for this string.").into(),
         };
         let target = row.address.map(|address| QuickOpenAction::Bytes {
             address,
@@ -756,7 +760,8 @@ impl Sources {
                 Err(()) => return Resolution::Pending,
                 Ok(None) => {
                     return Resolution::Err(
-                        "This file has no segment table to map a file offset.".into(),
+                        crate::i18n::tr("This file has no segment table to map a file offset.")
+                            .into(),
                     );
                 }
                 Ok(Some(segments)) => match segments.address_of_offset(offset) {
@@ -1046,7 +1051,9 @@ impl QuickOpen {
         }
         self.queued_at = None;
         let Some(client) = worker.client() else {
-            self.remote = Some(Err("The analysis server is unavailable.".into()));
+            self.remote = Some(Err(
+                crate::i18n::tr("The analysis server is unavailable.").into()
+            ));
             return;
         };
         let binary_id = binary_id.clone();
@@ -1082,8 +1089,8 @@ impl QuickOpen {
 
     fn hint(&self) -> &'static str {
         match self.mode {
-            Mode::GoTo => "Address, name, name+0x10, or off and a file offset",
-            Mode::Open => "Name, 0x address, str:text, or > for commands",
+            Mode::GoTo => crate::i18n::tr("Address, name, name+0x10, or off and a file offset"),
+            Mode::Open => crate::i18n::tr("Name, 0x address, str:text, or > for commands"),
         }
     }
 
@@ -1296,32 +1303,37 @@ impl QuickOpen {
             return;
         }
         if self.binary_id.is_none() && empty && !matches!(self.query, Query::Commands(_)) {
-            muted(ui, "Open a binary to search.");
+            muted(ui, crate::i18n::tr("Open a binary to search."));
             return;
         }
         if self.enter_waiting {
-            muted(ui, "Checking the address against the segments…");
+            muted(
+                ui,
+                crate::i18n::tr("Checking the address against the segments…"),
+            );
             return;
         }
         match &self.query {
-            Query::Commands(_) if empty => muted(ui, "No matching commands."),
+            Query::Commands(_) if empty => muted(ui, crate::i18n::tr("No matching commands.")),
             Query::Commands(_) => {}
             Query::Empty if empty => muted(
                 ui,
                 match self.mode {
                     Mode::GoTo => target::EMPTY,
-                    Mode::Open => "No recent places or bookmarks.",
+                    Mode::Open => crate::i18n::tr("No recent places or bookmarks."),
                 },
             ),
             Query::GoTo(_) if empty => match &self.resolution {
-                Some(Resolution::Pending) | None => muted(ui, "Reading the segments…"),
+                Some(Resolution::Pending) | None => {
+                    muted(ui, crate::i18n::tr("Reading the segments…"))
+                }
                 Some(Resolution::Err(message)) => muted(ui, message),
                 Some(Resolution::Ok(_)) => {}
             },
             _ if self.queued_at.is_some()
                 || self.in_flight == Some(self.revision.load(Ordering::Relaxed)) =>
             {
-                muted(ui, "Searching…");
+                muted(ui, crate::i18n::tr("Searching…"));
             }
             _ => match &self.remote {
                 Some(Err(message)) if !matches!(self.query, Query::GoTo(_)) => bad(ui, message),
@@ -1329,9 +1341,15 @@ impl QuickOpen {
                     let notice = result.notice.as_deref().unwrap_or_default();
                     muted(ui, &with_notes(notice, self.sources.notes()));
                 }
-                _ if empty => muted(ui, &with_notes("No matches.", self.sources.notes())),
+                _ if empty => muted(
+                    ui,
+                    &with_notes(crate::i18n::tr("No matches."), self.sources.notes()),
+                ),
                 _ if matches!(self.query, Query::Name(_)) && self.sources.loading() => {
-                    muted(ui, "Reading imports, exports and bookmarks…");
+                    muted(
+                        ui,
+                        crate::i18n::tr("Reading imports, exports and bookmarks…"),
+                    );
                 }
                 _ if !self.sources.notes().is_empty() => {
                     muted(ui, &with_notes("", self.sources.notes()));
@@ -1571,7 +1589,11 @@ fn name_job(
         job.append(&format!("+0x{offset:x}"), 0.0, format(DARK.text_muted));
     }
     if let Some(checked) = hit.checked {
-        let state = if checked { "On" } else { "Off" };
+        let state = if checked {
+            crate::i18n::tr("On")
+        } else {
+            crate::i18n::tr("Off")
+        };
         let format = TextFormat {
             font_id: fonts::caption(),
             ..format(DARK.text_muted)

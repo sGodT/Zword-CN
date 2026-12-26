@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! Engine health for a tab: whether its own engine still runs, whether it
 //! has the local session agents attach to, and restarting it.
 //!
@@ -160,7 +161,7 @@ impl Tab {
                     ctx.request_repaint_after(RECHECK);
                     return;
                 }
-                "zword-mcp disconnected".to_owned()
+                crate::i18n::tr("zword-mcp disconnected").to_owned()
             }
         };
         let activity = &mut self.state.activity;
@@ -256,7 +257,7 @@ fn engine_cause(line: &str) -> Option<String> {
         .strip_prefix("zword-mcp:")
         .unwrap_or(line)
         .trim();
-    let (_, rest) = line.split_once("could not be started")?;
+    let (_, rest) = line.split_once(crate::i18n::tr("could not be started"))?;
     let cause = rest
         .trim()
         .trim_start_matches([':', '.', ','])

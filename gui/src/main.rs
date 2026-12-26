@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN community artwork.
 // No console window for the GUI in release builds on Windows.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
@@ -121,7 +122,7 @@ fn main() -> eframe::Result {
         .with_inner_size([1440.0, 860.0])
         .with_min_inner_size([800.0, 480.0])
         .with_drag_and_drop(true);
-    let logo = include_bytes!("../assets/zword-window.png");
+    let logo = include_bytes!("../assets/zword-cn.png");
     if let Ok(icon) = eframe::icon_data::from_png_bytes(logo) {
         viewport = viewport.with_icon(icon);
     }

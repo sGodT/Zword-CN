@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! One open document: a binary (or an attached session's artifact) with its
 //! worker, function list, selection, history, inspector panes, analysis job
 //! and session link. The app keeps one [`Tab`] per open file.
@@ -564,7 +565,7 @@ impl Tab {
                 path.display().to_string()
             }
             Some(path) => file_label(path),
-            None => "New tab".into(),
+            None => crate::i18n::tr("New tab").into(),
         }
     }
 
@@ -719,9 +720,9 @@ impl Tab {
     pub fn take_outbound(&mut self) -> Option<(String, Navigation)> {
         let navigation = self.session.outbound.take()?;
         let Some(session) = self.session.id.clone() else {
-            self.state
-                .activity
-                .error("An agent asked to show another artifact, but this tab has no session.");
+            self.state.activity.error(crate::i18n::tr(
+                "An agent asked to show another artifact, but this tab has no session.",
+            ));
             return None;
         };
         Some((session, navigation))

@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! One frame of the window: the eframe entry points, the menu bar and
 //! tab strip, side panels, the start screen, dropped files, the QA script
 //! hook and repaint scheduling. The detached windows are in `windows.rs`.
@@ -18,13 +19,16 @@ impl ZwordApp {
                 .as_deref()
                 .unwrap_or_else(|| Path::new(self.settings.store.trim()));
             let scope = if store == locate::default_store() {
-                "Shared store"
+                crate::i18n::tr("Shared store")
             } else {
-                "Custom store"
+                crate::i18n::tr("Custom store")
             };
-            let tip = format!(
-                "Analysis is shared by clients using this folder.\n{}\nChoose another folder in Settings to keep it separate. A private session only hides the connection.",
-                text::display_label(&store.display().to_string())
+            let tip = crate::i18n::render(
+                "Analysis is shared by clients using this folder.\n{store}\nChoose another folder in Settings to keep it separate. A private session only hides the connection.",
+                &[(
+                    "store",
+                    text::display_label(&store.display().to_string()).to_string(),
+                )],
             );
             return status_bar::Extra {
                 store: Some((scope, tip)),
@@ -50,8 +54,15 @@ impl ZwordApp {
                     ),
                 )
             }),
-            tabs: (self.tabs.len() > 1)
-                .then(|| format!("{loaded} of {} tabs loaded", self.tabs.len())),
+            tabs: (self.tabs.len() > 1).then(|| {
+                crate::i18n::render(
+                    "{loaded} of {total} tabs loaded",
+                    &[
+                        ("loaded", loaded.to_string()),
+                        ("total", self.tabs.len().to_string()),
+                    ],
+                )
+            }),
         }
     }
 
@@ -104,10 +115,9 @@ impl ZwordApp {
             .ctx()
             .data_mut(|data| data.get_temp::<egui::TextureHandle>(egui::Id::unique("start_mark")))
             .or_else(|| {
-                let mark = eframe::icon_data::from_png_bytes(include_bytes!(
-                    "../../assets/zword-window.png"
-                ))
-                .ok()?;
+                let mark =
+                    eframe::icon_data::from_png_bytes(include_bytes!("../../assets/zword-cn.png"))
+                        .ok()?;
                 let image = egui::ColorImage::from_rgba_unmultiplied(
                     [mark.width as usize, mark.height as usize],
                     &mark.rgba,
@@ -124,16 +134,19 @@ impl ZwordApp {
             ui.image((mark.id(), egui::Vec2::splat(80.0)));
         }
         ui.label(
-            RichText::new("Zword")
+            RichText::new("Zword-CN")
                 .font(fonts::sans_semibold(29.0))
                 .color(DARK.text_strong),
         );
-        ui.add_space(tokens::S6);
+        ui.label(text::caption(crate::i18n::tr(
+            "Unofficial community edition based on sai2fast/zword",
+        )));
+        ui.add_space(tokens::S4);
         let shortcut = shortcuts::native(shortcuts::OPEN);
         let open = ui.add_sized(
             [196.0_f32.min(ui.available_width()), 38.0],
             egui::Button::new(
-                RichText::new("Open a binary…")
+                RichText::new(crate::i18n::tr("Open a binary…"))
                     .font(fonts::sans_semibold(14.0))
                     .color(DARK.bg_code),
             )
@@ -143,17 +156,36 @@ impl ZwordApp {
         );
         widgets::focus_ring(ui, &open);
         if open
-            .on_hover_text(format!("Open a binary ({shortcut})"))
+            .on_hover_text(crate::i18n::render(
+                "Open a binary ({shortcut})",
+                &[("shortcut", format!("{shortcut}"))],
+            ))
             .clicked()
         {
             self.pick_files();
         }
         ui.add_space(tokens::S2);
-        ui.label(text::ui(format!("Drop files here or press {shortcut}")).color(DARK.text_muted));
+        ui.label(
+            text::ui(crate::i18n::render(
+                "Drop files here or press {shortcut}",
+                &[("shortcut", format!("{shortcut}"))],
+            ))
+            .color(DARK.text_muted),
+        );
+        ui.add_space(tokens::S3);
+        let lang = self.settings.language.picker(ui);
+        if lang != self.settings.language {
+            self.settings.language = lang;
+            lang.activate();
+            ui.ctx().request_repaint();
+        }
         if let Some(error) = &self.home.activity.last_error {
             ui.add_space(tokens::S5);
             ui.label(text::ui(error).color(DARK.bad));
-            if ui.add(widgets::action("Engine settings…")).clicked() {
+            if ui
+                .add(widgets::action(crate::i18n::tr("Engine settings…")))
+                .clicked()
+            {
                 self.show_settings = true;
             }
         }
@@ -173,7 +205,7 @@ impl ZwordApp {
         let recent = self.settings.recent.clone();
         if !recent.is_empty() {
             ui.add_space(tokens::S5);
-            section(ui, "Recent");
+            section(ui, crate::i18n::tr("Recent"));
             let mut chosen = None;
             for name in recent.into_iter().take(8) {
                 ui.horizontal(|ui| {
@@ -216,11 +248,11 @@ impl ZwordApp {
         ui.add_space(tokens::S5);
         let mut refresh = false;
         ui.horizontal(|ui| {
-            ui.label(text::header("Active sessions"));
+            ui.label(text::header(crate::i18n::tr("Active sessions")));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 refresh = ui
-                    .add(widgets::small_action("Refresh"))
-                    .on_hover_text("Look for agent sessions again")
+                    .add(widgets::small_action(crate::i18n::tr("Refresh")))
+                    .on_hover_text(crate::i18n::tr("Look for agent sessions again"))
                     .clicked();
             });
         });
@@ -245,9 +277,9 @@ impl ZwordApp {
             self.attach(id);
         } else if self.sessions.is_empty() {
             let label = if self.discovery_error.is_some() {
-                "Sessions unavailable"
+                crate::i18n::tr("Sessions unavailable")
             } else {
-                "No active sessions"
+                crate::i18n::tr("No active sessions")
             };
             ui.label(text::caption(label))
                 .on_hover_text(self.discovery_error.as_deref().unwrap_or_default());
@@ -270,7 +302,7 @@ impl ZwordApp {
             #[cfg(target_os = "macos")]
             let text = crate::menu_native::describe_main_menu();
             #[cfg(not(target_os = "macos"))]
-            let text = "no system menu bar on this platform".to_owned();
+            let text = crate::i18n::tr("no system menu bar on this platform").to_owned();
             match std::fs::write(&path, text) {
                 Ok(()) => eprintln!("QA menu bar saved to {}", path.display()),
                 Err(error) => eprintln!("QA menu dump: {error}"),
@@ -578,6 +610,7 @@ impl eframe::App for ZwordApp {
         let ctx = ui.ctx().clone();
         self.track_window(frame);
         self.zoom = ctx.zoom_factor();
+        self.settings.language.activate();
         settings::apply_appearance(&ctx, &self.settings);
         self.poll_discovery();
         self.poll_tabs(&ctx);

@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! The Files sidebar (View > Files): every open tab as a tree, by tab
 //! group or by folder, with a filter. Dense rows in the classic style: a
 //! state column, the tag, the title (cut with "…"), agents. The active
@@ -124,7 +125,7 @@ pub fn sections(
                 .collect();
             if !pinned.is_empty() {
                 out.push(Section {
-                    title: "Pinned".into(),
+                    title: crate::i18n::tr("Pinned").into(),
                     color: None,
                     rows: pinned,
                 });
@@ -151,9 +152,9 @@ pub fn sections(
             if !rest.is_empty() {
                 out.push(Section {
                     title: if out.is_empty() {
-                        "Open".into()
+                        crate::i18n::tr("Open").into()
                     } else {
-                        "Ungrouped".into()
+                        crate::i18n::tr("Ungrouped").into()
                     },
                     color: None,
                     rows: rest,
@@ -163,11 +164,10 @@ pub fn sections(
         Arrange::Folders => {
             let mut folders: BTreeMap<String, Vec<usize>> = BTreeMap::new();
             for &i in &visible {
-                let folder = rows[i]
-                    .path
-                    .as_deref()
-                    .and_then(Path::parent)
-                    .map_or_else(|| "Agent sessions".to_owned(), |f| folder_label(f, home));
+                let folder = rows[i].path.as_deref().and_then(Path::parent).map_or_else(
+                    || crate::i18n::tr("Agent sessions").to_owned(),
+                    |f| folder_label(f, home),
+                );
                 folders.entry(folder).or_default().push(i);
             }
             for (title, mut members) in folders {
@@ -206,8 +206,15 @@ pub fn show_with(
     mut tab_actions: Option<&mut Vec<StripAction>>,
 ) -> Vec<FilesAction> {
     let mut actions = Vec::new();
-    widgets::pane_header(ui, "Files", &text::grouped(rows.len() as u64));
-    let arrangements = [(Arrange::Groups, "Groups"), (Arrange::Folders, "Folders")];
+    widgets::pane_header(
+        ui,
+        crate::i18n::tr("Files"),
+        &text::grouped(rows.len() as u64),
+    );
+    let arrangements = [
+        (Arrange::Groups, crate::i18n::tr("Groups")),
+        (Arrange::Folders, crate::i18n::tr("Folders")),
+    ];
     if let Some(pick) =
         widgets::tab_row(ui, "files_arrange", TabVariant::Sub, &arrangements, arrange)
         && pick != arrange
@@ -217,7 +224,7 @@ pub fn show_with(
     ui.add_space(tokens::S2);
     ui.add(
         egui::TextEdit::singleline(&mut state.filter)
-            .hint_text("Filter files")
+            .hint_text(crate::i18n::tr("Filter files"))
             .desired_width(f32::INFINITY),
     );
     ui.add_space(tokens::S2);
@@ -249,7 +256,7 @@ pub fn show_with(
         .auto_shrink([false, false])
         .show(ui, |ui| {
             if sections.is_empty() {
-                ui.label(text::caption("No open file matches."));
+                ui.label(text::caption(crate::i18n::tr("No open file matches.")));
             }
             for section in &sections {
                 let holds_active = section.rows.iter().any(|&i| rows[i].active);
@@ -416,7 +423,11 @@ fn row(
         right -= badge_w + tokens::S2;
     }
     if context.arrange == Arrange::Folders && row.pinned {
-        let galley = painter.layout_no_wrap("Pinned".to_owned(), fonts::caption(), DARK.text_muted);
+        let galley = painter.layout_no_wrap(
+            crate::i18n::tr("Pinned").to_owned(),
+            fonts::caption(),
+            DARK.text_muted,
+        );
         right -= galley.size().x;
         painter.galley(
             pos2(right, center_y(galley.size().y)),
@@ -483,11 +494,11 @@ fn row(
 /// padding, menu margins and a gap.
 fn tab_menu_width(ctx: &egui::Context) -> f32 {
     let widest = [
-        "Close Tab",
-        "Close Other Tabs",
-        "Unpin Tab",
-        "Color",
-        "Group",
+        crate::i18n::tr("Close Tab"),
+        crate::i18n::tr("Close Other Tabs"),
+        crate::i18n::tr("Unpin Tab"),
+        crate::i18n::tr("Color"),
+        crate::i18n::tr("Group"),
     ]
     .into_iter()
     .map(|label| {
@@ -513,7 +524,7 @@ fn row_tooltip(row: &FileRow) -> String {
         .as_ref()
         .map_or_else(|| row.label.clone(), |path| path.display().to_string());
     if row.session {
-        tip.push_str("\nFollows an agent session");
+        tip.push_str(crate::i18n::tr("\nFollows an agent session"));
     }
     if row.state != TabState::Live {
         tip.push('\n');
@@ -535,7 +546,7 @@ fn row_tooltip(row: &FileRow) -> String {
         tip.push_str(&format!("\nTag: {}", color.label()));
     }
     if row.pinned {
-        tip.push_str("\nPinned");
+        tip.push_str(crate::i18n::tr("\nPinned"));
     }
     tip
 }

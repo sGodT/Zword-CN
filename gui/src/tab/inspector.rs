@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! The right inspector: its state, its views, and the references,
 //! strings and document reads behind them.
 
@@ -533,7 +534,9 @@ impl Tab {
         let focus_search = std::mem::take(&mut self.details.focus_strings);
         if self.state.view.is_none()
             && self.binary_id().is_some()
-            && ui.add(style::small_action("Details")).clicked()
+            && ui
+                .add(style::small_action(crate::i18n::tr("Details")))
+                .clicked()
         {
             self.show_details = !self.show_details;
         }
@@ -911,9 +914,9 @@ impl Tab {
     /// has none to select (its panel in the centre says why).
     pub(super) fn no_instructions_line(&self) -> &'static str {
         if self.failed() {
-            "No instructions: Zword cannot analyze this file."
+            crate::i18n::tr("No instructions: Zword cannot analyze this file.")
         } else {
-            "Select a function to see its instructions."
+            crate::i18n::tr("Select a function to see its instructions.")
         }
     }
 
@@ -935,9 +938,12 @@ impl Tab {
             }
             Document::Idle if !view.is_some_and(|view| view.pseudocode_loading) => {
                 let reason = if view.is_none() {
-                    "Select a function.".into()
+                    crate::i18n::tr("Select a function.").into()
                 } else {
-                    format!("No saved {label} for this function.")
+                    crate::i18n::render(
+                        "No saved {label} for this function.",
+                        &[("label", format!("{label}"))],
+                    )
                 };
                 crate::theme::widgets::empty_state(ui, &reason, None);
             }

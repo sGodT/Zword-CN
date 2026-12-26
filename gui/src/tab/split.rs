@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! Split views inside a tab: the inspector split top and bottom (View >
 //! Split Inspector), each half with its own view, and a pinned pseudocode
 //! view under the live one (View > Pin Pseudocode) that keeps its function
@@ -547,13 +548,13 @@ impl Tab {
         let name = self.pinned_name(pinned);
         let meta = format!("{name} · {}", text::counted(lines, "line", "lines"));
         let open_hint = format!("Open {name} in the view above");
-        let (unpin, open) = code_pane_header(ui, "Pinned", &meta, focused, |ui| {
+        let (unpin, open) = code_pane_header(ui, crate::i18n::tr("Pinned"), &meta, focused, |ui| {
             let unpin = ui
-                .add(widgets::small_action("Unpin"))
-                .on_hover_text("Close the pinned pseudocode")
+                .add(widgets::small_action(crate::i18n::tr("Unpin")))
+                .on_hover_text(crate::i18n::tr("Close the pinned pseudocode"))
                 .clicked();
             let open = ui
-                .add(widgets::small_action("Open"))
+                .add(widgets::small_action(crate::i18n::tr("Open")))
                 .on_hover_text(open_hint)
                 .clicked();
             (unpin, open)
@@ -606,7 +607,9 @@ impl Tab {
             Some(pseudocode::PseudoAction::Item(ItemAction::StepInto, _)) => {
                 widgets::flash(
                     ui.ctx(),
-                    "Step Into works in the live pseudocode; the pinned view stays put",
+                    crate::i18n::tr(
+                        "Step Into works in the live pseudocode; the pinned view stays put",
+                    ),
                 );
             }
             Some(pseudocode::PseudoAction::Item(action, target)) => {
@@ -709,7 +712,7 @@ impl Tab {
                 } => self.item_action(ctx, ItemAction::Follow, target),
                 _ => match self.pinned_call() {
                     Some(address) => self.follow_address(address),
-                    None => widgets::flash(ctx, "Nothing to follow here"),
+                    None => widgets::flash(ctx, crate::i18n::tr("Nothing to follow here")),
                 },
             },
             other => self.item_action(ctx, other, target),

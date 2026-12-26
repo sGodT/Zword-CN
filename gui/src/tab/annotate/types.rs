@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! Types in the tab: Set Type… (Y) on an item, the declaration editor and
 //! the field rename dialogs, the Types view's requests, and what every
 //! write of the type set does to the other views (the pseudocode is read
@@ -120,7 +121,7 @@ impl TypesState {
     /// A previously requested definition can arrive after typing starts.
     fn editor_available(&self, ctx: &egui::Context) -> bool {
         if self.editor.dirty() || self.editor.saving() {
-            widgets::flash(ctx, "Finish the open type edit first");
+            widgets::flash(ctx, crate::i18n::tr("Finish the open type edit first"));
             return false;
         }
         true
@@ -350,7 +351,9 @@ pub(super) fn classify(
             name,
         } => {
             let Some(open) = open else {
-                return Classified::Nothing("Open the function to type its variables".into());
+                return Classified::Nothing(
+                    crate::i18n::tr("Open the function to type its variables").into(),
+                );
             };
             let name = name.trim();
             if let Some(found) = field(open, name) {
@@ -385,10 +388,15 @@ pub(super) fn classify(
                 signature(open.entry, &prototype.name)
             }
             _ => Classified::Nothing(
-                "Set Type works on a variable, a parameter, a function or a global".into(),
+                crate::i18n::tr(
+                    "Set Type works on a variable, a parameter, a function or a global",
+                )
+                .into(),
             ),
         },
-        ItemTarget::String { .. } => Classified::Nothing("A string's type is not set here".into()),
+        ItemTarget::String { .. } => {
+            Classified::Nothing(crate::i18n::tr("A string's type is not set here").into())
+        }
     }
 }
 
@@ -554,16 +562,17 @@ impl Tab {
                     Some(row) if row.editable() && row.source != TypeSource::Builtin => {
                         self.types_event(ctx, TypesEvent::Edit(row))
                     }
-                    Some(_) => {
-                        widgets::flash(ctx, "Set Type works on a function, a variable or a global")
-                    }
-                    None => widgets::flash(ctx, "Select a type first"),
+                    Some(_) => widgets::flash(
+                        ctx,
+                        crate::i18n::tr("Set Type works on a function, a variable or a global"),
+                    ),
+                    None => widgets::flash(ctx, crate::i18n::tr("Select a type first")),
                 }
                 true
             }
             DetailPanel::Globals => {
                 let Some(address) = self.details.globals.selected() else {
-                    widgets::flash(ctx, "Select a global first");
+                    widgets::flash(ctx, crate::i18n::tr("Select a global first"));
                     return true;
                 };
                 let name = self
@@ -729,7 +738,7 @@ impl Tab {
                         row.decl.clone(),
                     );
                 }
-                Ok(_) => widgets::flash(ctx, "The type is not stored"),
+                Ok(_) => widgets::flash(ctx, crate::i18n::tr("The type is not stored")),
                 Err(message) => {
                     widgets::flash(ctx, format!("The type could not be read: {message}"))
                 }

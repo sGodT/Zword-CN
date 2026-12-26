@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! Cross-references to an item: every site that calls, jumps to, reads,
 //! writes or takes the address of a function, import, global or string,
 //! from the engine's `xrefs`, as a table (Kind, Site, Function, Preview)
@@ -298,7 +299,11 @@ impl Xrefs {
         cx: &ListContext<'_>,
     ) -> Option<Action> {
         let Some((generation, binary_id)) = binary else {
-            widgets::empty_state(ui, "Open a binary to see its cross-references.", None);
+            widgets::empty_state(
+                ui,
+                crate::i18n::tr("Open a binary to see its cross-references."),
+                None,
+            );
             return None;
         };
         let ctx = ui.ctx().clone();
@@ -322,7 +327,7 @@ impl Xrefs {
         let Some(target) = self.target.clone() else {
             widgets::empty_state(
                 ui,
-                "Select a function, or press X on an address, global or string.",
+                crate::i18n::tr("Select a function, or press X on an address, global or string."),
                 None,
             );
             return None;
@@ -340,8 +345,10 @@ impl Xrefs {
                 open_function = !self.implicit
                     && function.is_some()
                     && ui
-                        .add(widgets::small_action("Open Function"))
-                        .on_hover_text("Show the cross-references to the open function")
+                        .add(widgets::small_action(crate::i18n::tr("Open Function")))
+                        .on_hover_text(crate::i18n::tr(
+                            "Show the cross-references to the open function",
+                        ))
                         .clicked();
                 if self.pending.is_some() {
                     ui.spinner();
@@ -362,7 +369,7 @@ impl Xrefs {
                     }
                 }
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                    ui.label(text::caption("To"));
+                    ui.label(text::caption(crate::i18n::tr("To")));
                     let (name, address) = self.target_name(&target, cx);
                     let shown_address = address
                         .filter(|address| !name.contains(&format!("{address:x}")))
@@ -402,7 +409,9 @@ impl Xrefs {
             let mut retry = false;
             ui.horizontal(|ui| {
                 error_line(ui, message);
-                retry = ui.add(widgets::small_action("Retry")).clicked();
+                retry = ui
+                    .add(widgets::small_action(crate::i18n::tr("Retry")))
+                    .clicked();
             });
             if retry {
                 self.error = None;
@@ -444,7 +453,7 @@ impl Xrefs {
                 widgets::empty_state(ui, message, None);
             } else if self.status.as_ref().is_some_and(Status::has_answer) {
                 let note = self.note.clone().unwrap_or_else(|| {
-                    "No reference found. The engine reads direct references only, so this is not evidence that nothing uses it.".into()
+                    crate::i18n::tr("No reference found. The engine reads direct references only, so this is not evidence that nothing uses it.").into()
                 });
                 widgets::empty_state(ui, &note, None);
             }
@@ -481,26 +490,30 @@ impl Xrefs {
         let kind_labels: Vec<String> = self.rows.iter().map(|row| row.kind.label()).collect();
         let columns = [
             ListColumn::new(
-                "Kind",
+                crate::i18n::tr("Kind"),
                 Col::fixed(
                     measure
                         .caption_widest(ui, kind_labels.iter().map(String::as_str))
-                        .max(measure.caption(ui, "Kind ▼")),
+                        .max(measure.caption(ui, crate::i18n::tr("Kind ▼"))),
                 ),
             )
             .sortable(),
             ListColumn::new(
-                "Site",
-                Col::fixed(measure.mono(digits).max(measure.caption(ui, "Site ▼"))),
+                crate::i18n::tr("Site"),
+                Col::fixed(
+                    measure
+                        .mono(digits)
+                        .max(measure.caption(ui, crate::i18n::tr("Site ▼"))),
+                ),
             )
             .sortable(),
             ListColumn::new(
-                "Function",
+                crate::i18n::tr("Function"),
                 Col::flex(measure.mono(widest_function), measure.mono(10)),
             )
             .sortable(),
             ListColumn::new(
-                "Preview",
+                crate::i18n::tr("Preview"),
                 Col::flex(measure.mono(28), measure.mono(10))
                     .optional(1)
                     .yielding(),
@@ -715,7 +728,9 @@ fn xref_cell(
                 cell(
                     ui,
                     text::caption(format!("pointer ({evidence})")),
-                    Some("A data word whose value is the target's address"),
+                    Some(crate::i18n::tr(
+                        "A data word whose value is the target's address",
+                    )),
                 );
                 return;
             }

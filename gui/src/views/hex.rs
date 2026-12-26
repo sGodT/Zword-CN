@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! The Hex view: a virtualised dump of the file-backed bytes of every
 //! mapped segment (or of the whole file by offset, for a file that did not
 //! parse), read in 4 KiB pages as rows come into view; and the centre
@@ -185,7 +186,7 @@ impl Layout {
         Self::new(
             Space::FileOffset,
             vec![Region {
-                name: "File".into(),
+                name: crate::i18n::tr("File").into(),
                 start: 0,
                 len: total_bytes,
                 mem_len: total_bytes,
@@ -442,9 +443,9 @@ impl PageCache {
         range: ByteRange,
     ) -> Option<Result<HexBytes, String>> {
         let Some(region) = layout.region_of(range.address) else {
-            return Some(Err(format!(
-                "{} is not in a file-backed segment.",
-                text::addr(range.address)
+            return Some(Err(crate::i18n::render(
+                "{0} is not in a file-backed segment.",
+                &[("0", format!("{}", text::addr(range.address)))],
             )));
         };
         let end = range
@@ -468,9 +469,9 @@ impl PageCache {
             return None;
         };
         if bytes.is_empty() {
-            return Some(Err(format!(
-                "The file has no bytes at {}.",
-                text::addr(range.address)
+            return Some(Err(crate::i18n::render(
+                "The file has no bytes at {0}.",
+                &[("0", format!("{}", text::addr(range.address)))],
             )));
         }
         Some(Ok(HexBytes {
@@ -589,9 +590,10 @@ impl Layout {
         };
         if self.region_of(address).is_none() {
             return Err(match self.space {
-                Space::Address => {
-                    format!("{} is not in a file-backed segment.", text::addr(address))
-                }
+                Space::Address => crate::i18n::render(
+                    "{0} is not in a file-backed segment.",
+                    &[("0", format!("{}", text::addr(address)))],
+                ),
                 Space::FileOffset => format!("Offset 0x{address:x} is past the end of the file."),
             });
         }
@@ -684,7 +686,7 @@ fn column_band(ui: &mut Ui, metrics: &Metrics, scroll_x: f32) {
     let (band, _) = ui.allocate_exact_size(vec2(width, tokens::ROW), Sense::hover());
     ui.painter().rect_filled(band, 0.0, DARK.bg_faint);
     let columns = metrics.columns;
-    let mut cells = vec![("Address".to_owned(), 0, columns.addr_width)];
+    let mut cells = vec![(crate::i18n::tr("Address").to_owned(), 0, columns.addr_width)];
     cells
         .extend((0..COLUMNS as usize).map(|index| (format!("{index:02x}"), columns.hex(index), 2)));
     cells.push(("ASCII".to_owned(), columns.ascii(0), COLUMNS as usize));
@@ -1033,7 +1035,11 @@ pub fn hex(
     bytes: Option<&Result<HexBytes, String>>,
 ) -> Option<Action> {
     let Some(range) = range else {
-        widgets::empty_state(ui, "Select an instruction or mapped string.", None);
+        widgets::empty_state(
+            ui,
+            crate::i18n::tr("Select an instruction or mapped string."),
+            None,
+        );
         return None;
     };
     let bytes = match bytes {
@@ -1048,7 +1054,7 @@ pub fn hex(
                 shown.on_hover_text(detail);
             }
             return ui
-                .add(widgets::small_action("Retry"))
+                .add(widgets::small_action(crate::i18n::tr("Retry")))
                 .clicked()
                 .then_some(Action::RetryHex);
         }
@@ -1057,7 +1063,7 @@ pub fn hex(
     let layout = Layout::new(
         Space::Address,
         vec![Region {
-            name: "Bytes".into(),
+            name: crate::i18n::tr("Bytes").into(),
             start: bytes.address,
             len: bytes.bytes.len() as u64,
             mem_len: bytes.bytes.len() as u64,
@@ -1083,7 +1089,7 @@ pub fn hex(
     );
     widgets::pane_header(
         ui,
-        "Hex",
+        crate::i18n::tr("Hex"),
         &format!("Observed · {}", text::offset(bytes.file_offset)),
     );
     let mut memory = DumpMemory::default();
@@ -1236,7 +1242,7 @@ impl DataSummary {
         match self.section_name() {
             Some(section) => parts.push(format!("in {section}")),
             None if self.facts.is_some() && !self.mapped() => {
-                parts.push("not mapped by any segment".into());
+                parts.push(crate::i18n::tr("not mapped by any segment").into());
             }
             None => {}
         }
@@ -1250,7 +1256,11 @@ impl DataSummary {
 /// Paint the centre's data summary: TITLE "Data at 0x…", where it lies,
 /// then labelled observed and inferred rows.
 pub fn data_summary(ui: &mut Ui, summary: &DataSummary) {
-    widgets::pane_header(ui, "Data", "Not code: no pseudocode at this address");
+    widgets::pane_header(
+        ui,
+        crate::i18n::tr("Data"),
+        crate::i18n::tr("Not code: no pseudocode at this address"),
+    );
     egui::Frame::NONE
         .inner_margin(egui::Margin::same(tokens::S5 as i8))
         .show(ui, |ui| {
@@ -1270,20 +1280,30 @@ pub fn data_summary(ui: &mut Ui, summary: &DataSummary) {
                     Some(permissions) => format!("{segment}  {permissions}"),
                     None => segment.clone(),
                 };
-                rows.push(("Segment", segment, DARK.code_text, Some("Observed")));
+                rows.push((
+                    "Segment",
+                    segment,
+                    DARK.code_text,
+                    Some(crate::i18n::tr("Observed")),
+                ));
             }
             if let Some(section) = summary.section_name() {
-                rows.push(("Section", section, DARK.code_text, Some("Observed")));
+                rows.push((
+                    "Section",
+                    section,
+                    DARK.code_text,
+                    Some(crate::i18n::tr("Observed")),
+                ));
             }
             if let Some(offset) = summary
                 .file_offset
                 .or_else(|| facts.and_then(|facts| facts.file_offset))
             {
                 rows.push((
-                    "File offset",
+                    crate::i18n::tr("File offset"),
                     format!("0x{offset:x}"),
                     DARK.observed,
-                    Some("Observed"),
+                    Some(crate::i18n::tr("Observed")),
                 ));
             }
             if let Some(facts) = facts {
@@ -1294,15 +1314,15 @@ pub fn data_summary(ui: &mut Ui, summary: &DataSummary) {
                             value = format!("{value} ({library})");
                         }
                         let provenance = if facts.symbol_inferred && facts.symbol_offset > 0 {
-                            Some("End inferred")
+                            Some(crate::i18n::tr("End inferred"))
                         } else {
-                            Some("Observed")
+                            Some(crate::i18n::tr("Observed"))
                         };
                         rows.push(("Symbol", value, DARK.code_text, provenance));
                     }
                     None => rows.push((
                         "Symbol",
-                        "No symbol names this address".into(),
+                        crate::i18n::tr("No symbol names this address").into(),
                         DARK.text_muted,
                         None,
                     )),
@@ -1312,18 +1332,23 @@ pub fn data_summary(ui: &mut Ui, summary: &DataSummary) {
                         "Kind",
                         text::sentence_case(kind),
                         DARK.code_text,
-                        Some("Inferred"),
+                        Some(crate::i18n::tr("Inferred")),
                     ));
                 }
                 if let Some(value) = &facts.value {
-                    rows.push(("Holds", value.clone(), DARK.code_text, Some("Inferred")));
+                    rows.push((
+                        "Holds",
+                        value.clone(),
+                        DARK.code_text,
+                        Some(crate::i18n::tr("Inferred")),
+                    ));
                 }
                 if let Some(bytes) = &facts.bytes {
                     rows.push((
                         "Bytes",
                         bytes.clone(),
                         DARK.observed_bytes,
-                        Some("Observed"),
+                        Some(crate::i18n::tr("Observed")),
                     ));
                 }
             }
@@ -1331,7 +1356,7 @@ pub fn data_summary(ui: &mut Ui, summary: &DataSummary) {
                 None => {
                     ui.horizontal(|ui| {
                         ui.spinner();
-                        ui.label(text::caption("Resolving the address…"));
+                        ui.label(text::caption(crate::i18n::tr("Resolving the address…")));
                     });
                 }
                 Some(Err(error)) => {
@@ -1403,7 +1428,9 @@ pub fn data_summary(ui: &mut Ui, summary: &DataSummary) {
                 });
             ui.add_space(tokens::S4);
             if summary.mapped() {
-                ui.label(text::caption("Its bytes are selected in the Hex view."));
+                ui.label(text::caption(crate::i18n::tr(
+                    "Its bytes are selected in the Hex view.",
+                )));
             }
         });
 }
@@ -1412,20 +1439,26 @@ pub fn data_summary(ui: &mut Ui, summary: &DataSummary) {
 /// file by offset.
 pub fn file_header(ui: &mut Ui, layout: Option<&Layout>, close: &mut bool) {
     let meta = match layout {
-        Some(layout) => format!(
-            "Observed · file offsets · {}",
-            text::counted(
-                layout.regions.first().map_or(0, |region| region.len) as usize,
-                "byte",
-                "bytes"
-            )
+        Some(layout) => crate::i18n::render(
+            "Observed · file offsets · {0}",
+            &[(
+                "0",
+                format!(
+                    "{}",
+                    text::counted(
+                        layout.regions.first().map_or(0, |region| region.len) as usize,
+                        "byte",
+                        "bytes"
+                    )
+                ),
+            )],
         ),
-        None => "Observed · file offsets".into(),
+        None => crate::i18n::tr("Observed · file offsets").into(),
     };
-    widgets::pane_header_with(ui, "File Bytes", &meta, false, |ui| {
+    widgets::pane_header_with(ui, crate::i18n::tr("File Bytes"), &meta, false, |ui| {
         *close |= ui
-            .add(widgets::small_action("Close"))
-            .on_hover_text("Back to the error")
+            .add(widgets::small_action(crate::i18n::tr("Close")))
+            .on_hover_text(crate::i18n::tr("Back to the error"))
             .clicked();
     });
 }

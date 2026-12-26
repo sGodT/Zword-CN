@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! A function document (graph, IR, SSA, HIR) that could not be read: its
 //! failure in one plain sentence, with Retry.
 
@@ -14,7 +15,7 @@ pub fn failed_with_retry(ui: &mut Ui, error: &str, label: &str) -> bool {
     ui.horizontal_wrapped(|ui| {
         // One plain sentence; the tool name stays in the tooltip.
         error_line(ui, error);
-        ui.add(widgets::small_action("Retry"))
+        ui.add(widgets::small_action(crate::i18n::tr("Retry")))
             .on_hover_text(format!("Read the {label} again"))
             .clicked()
     })

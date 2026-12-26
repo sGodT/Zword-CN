@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! Opening, attaching, restoring and releasing a tab's documents, the
 //! analysis job, the changed-file prompt and the scripted `--screenshot` run.
 
@@ -250,7 +251,9 @@ impl Tab {
 
     pub fn attach_session(&mut self, id: String) {
         if !valid_session_id(&id) {
-            self.state.activity.error("Invalid Zword session ID.");
+            self.state
+                .activity
+                .error(crate::i18n::tr("Invalid Zword session ID."));
             return;
         }
         self.dormant = None;
@@ -267,7 +270,8 @@ impl Tab {
             ..SessionUi::default()
         };
         let generation = self.worker.attach(id);
-        self.state.begin_open("Local session".into(), generation);
+        self.state
+            .begin_open(crate::i18n::tr("Local session").into(), generation);
     }
 
     /// Attach to a session and show `navigation` (an artifact the agent
@@ -379,14 +383,20 @@ impl Tab {
             return;
         };
         let modal = egui::Modal::new(egui::Id::unique("workspace_changed")).show(ctx, |ui| {
-            widgets::confirmation(ui, "The saved file has changed");
+            widgets::confirmation(ui, crate::i18n::tr("The saved file has changed"));
             ui.label(text::ui(text::display_label(&path.display().to_string())));
             ui.add_space(tokens::S5);
             ui.horizontal(|ui| {
-                if ui.add(widgets::action("Dismiss")).clicked() {
+                if ui
+                    .add(widgets::action(crate::i18n::tr("Dismiss")))
+                    .clicked()
+                {
                     self.changed_workspace = None;
                 }
-                if ui.add(widgets::primary("Open changed file")).clicked() {
+                if ui
+                    .add(widgets::primary(crate::i18n::tr("Open changed file")))
+                    .clicked()
+                {
                     self.changed_workspace = None;
                     self.reopen = Some(path);
                 }
@@ -467,7 +477,8 @@ impl Tab {
                     self.analysis = None;
                 }
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                    self.analysis_error = Some("Analysis worker disconnected.".into());
+                    self.analysis_error =
+                        Some(crate::i18n::tr("Analysis worker disconnected.").into());
                     self.analysis = None;
                 }
                 Err(std::sync::mpsc::TryRecvError::Empty) => break,
@@ -484,7 +495,7 @@ impl Tab {
         if self.analysis.is_some() {
             let text = match self.analysis_progress.as_ref().and_then(|p| p.counts) {
                 Some((done, total)) => format!("analyzing {done}/{total} functions"),
-                None => "preparing analysis".to_owned(),
+                None => crate::i18n::tr("preparing analysis").to_owned(),
             };
             return (text, Tone::Normal);
         }
@@ -494,7 +505,7 @@ impl Tab {
         let Some(progress) = &self.analysis_progress else {
             return match &self.session.analysis_label {
                 Some(label) => (label.clone(), Tone::Normal),
-                None => ("not analyzed".to_owned(), Tone::Muted),
+                None => (crate::i18n::tr("not analyzed").to_owned(), Tone::Muted),
             };
         };
         let totals = progress
@@ -535,14 +546,19 @@ impl Tab {
             return;
         }
         let modal = egui::Modal::new(egui::Id::unique("analyze_large_file")).show(ctx, |ui| {
-            widgets::confirmation(ui, "Analyze this file?");
-            ui.label("This file is at least 50 MB. Analysis can run in the background.");
+            widgets::confirmation(ui, crate::i18n::tr("Analyze this file?"));
+            ui.label(crate::i18n::tr(
+                "This file is at least 50 MB. Analysis can run in the background.",
+            ));
             ui.add_space(tokens::S5);
             ui.horizontal(|ui| {
-                if ui.add(widgets::action("Later")).clicked() {
+                if ui.add(widgets::action(crate::i18n::tr("Later"))).clicked() {
                     self.prompt_analysis = false;
                 }
-                if ui.add(widgets::primary("Analyze")).clicked() {
+                if ui
+                    .add(widgets::primary(crate::i18n::tr("Analyze")))
+                    .clicked()
+                {
                     self.start_analysis(ctx);
                 }
             });
@@ -591,9 +607,9 @@ impl Tab {
                     return;
                 } else if self.details.panel != DetailPanel::Strings || self.options.line.is_some()
                 {
-                    self.state
-                        .activity
-                        .error("No function matches the initial selection.");
+                    self.state.activity.error(crate::i18n::tr(
+                        "No function matches the initial selection.",
+                    ));
                     self.script = Script::Shot;
                     return;
                 }

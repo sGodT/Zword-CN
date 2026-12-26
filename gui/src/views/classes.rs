@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! The Classes view: C++ classes from RTTI and vtables (`list_classes`,
 //! `read_class`), Objective-C classes and Swift types of a Mach-O image
 //! (`metadata`), as one dense tree table.
@@ -60,11 +61,11 @@ impl SourceList {
                 format!("No classes in the available metadata match \u{201c}{filter}\u{201d}.")
             }
             (None, Some(note), true) => note.clone(),
-            (None, None, true) if source == ClassSource::Cpp => {
-                "No RTTI or vtables in the available results. Classes without RTTI may be missing."
-                    .into()
-            }
-            (None, None, true) => "No classes in the available metadata.".into(),
+            (None, None, true) if source == ClassSource::Cpp => crate::i18n::tr(
+                "No RTTI or vtables in the available results. Classes without RTTI may be missing.",
+            )
+            .into(),
+            (None, None, true) => crate::i18n::tr("No classes in the available metadata.").into(),
         }
     }
 
@@ -447,7 +448,11 @@ impl ClassBrowser {
         cx: &ListContext<'_>,
     ) -> Option<Action> {
         let Some((generation, binary_id)) = binary else {
-            widgets::empty_state(ui, "Open a binary to see its classes.", None);
+            widgets::empty_state(
+                ui,
+                crate::i18n::tr("Open a binary to see its classes."),
+                None,
+            );
             return None;
         };
         let ctx = ui.ctx().clone();
@@ -473,7 +478,9 @@ impl ClassBrowser {
             let mut retry = false;
             ui.horizontal(|ui| {
                 error_line(ui, &message);
-                retry = ui.add(widgets::small_action("Retry")).clicked();
+                retry = ui
+                    .add(widgets::small_action(crate::i18n::tr("Retry")))
+                    .clicked();
             });
             if retry {
                 self.list_mut()
@@ -490,7 +497,9 @@ impl ClassBrowser {
                 if let Some(next) = list.next
                     && list.pending.is_none()
                     && list.error.is_none()
-                    && ui.add(widgets::small_action("Load next page")).clicked()
+                    && ui
+                        .add(widgets::small_action(crate::i18n::tr("Load next page")))
+                        .clicked()
                 {
                     let source = self.source;
                     self.list_mut()
@@ -543,7 +552,7 @@ impl ClassBrowser {
                 widgets::subheader(ui, self.source.label());
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.label(text::caption("Partly inferred").color(DARK.inferred))
+                ui.label(text::caption(crate::i18n::tr("Partly inferred")).color(DARK.inferred))
                     .on_hover_text(self.source.provenance());
                 let list = self.list();
                 if list.pending.is_some() {
@@ -576,8 +585,8 @@ impl ClassBrowser {
         ui.horizontal(|ui| {
             let id = ui.make_persistent_id("classes_filter");
             let hint = match self.source {
-                ClassSource::Swift => "Filter types",
-                _ => "Filter classes",
+                ClassSource::Swift => crate::i18n::tr("Filter types"),
+                _ => crate::i18n::tr("Filter classes"),
             };
             let output = egui::TextEdit::singleline(&mut self.filter)
                 .id(id)
@@ -667,21 +676,26 @@ impl ClassBrowser {
             })
             .fold(0.0, f32::max);
         let basis = measure
-            .caption(ui, "Inferred")
-            .max(measure.caption(ui, "Observed"))
-            .max(measure.caption(ui, "Basis"));
+            .caption(ui, crate::i18n::tr("Inferred"))
+            .max(measure.caption(ui, crate::i18n::tr("Observed")))
+            .max(measure.caption(ui, crate::i18n::tr("Basis")));
         let columns = [
             ListColumn::new(
-                "Name",
+                crate::i18n::tr("Name"),
                 Col::flex(widest + tokens::S4, GLYPH_W + measure.mono(12)),
             ),
-            ListColumn::new("Basis", Col::fixed(basis).optional(2)),
+            ListColumn::new(crate::i18n::tr("Basis"), Col::fixed(basis).optional(2)),
             ListColumn::new(
-                "Address",
-                Col::fixed(measure.mono(digits).max(measure.caption(ui, "Address"))).optional(1),
+                crate::i18n::tr("Address"),
+                Col::fixed(
+                    measure
+                        .mono(digits)
+                        .max(measure.caption(ui, crate::i18n::tr("Address"))),
+                )
+                .optional(1),
             ),
         ];
-        let own_width = measure.caption(ui, "Xrefs to Its Table") + tokens::S6;
+        let own_width = measure.caption(ui, crate::i18n::tr("Xrefs to Its Table")) + tokens::S6;
         let mut toggled = None;
         let mut meta_pick = None;
         let mut own: Option<(usize, OwnEntry)> = None;
@@ -927,12 +941,24 @@ impl View<'_> {
                 };
                 (name, member.detail.clone())
             }
-            RowKind::Loading => (format!("Reading the class{}", text::ELLIPSIS), None),
+            RowKind::Loading => (
+                crate::i18n::render(
+                    "Reading the class{0}",
+                    &[("0", format!("{}", text::ELLIPSIS))],
+                ),
+                None,
+            ),
             RowKind::Failed { message, .. } => (text::error_text(message).message, None),
             RowKind::More {
                 left: Some(left), ..
-            } => (format!("{} more", text::grouped(*left as u64)), None),
-            RowKind::More { left: None, .. } => ("More".to_owned(), None),
+            } => (
+                crate::i18n::render(
+                    "{0} more",
+                    &[("0", format!("{}", text::grouped(*left as u64)))],
+                ),
+                None,
+            ),
+            RowKind::More { left: None, .. } => (crate::i18n::tr("More").to_owned(), None),
         }
     }
 
@@ -962,7 +988,11 @@ impl View<'_> {
             return None;
         };
         let mut picked = None;
-        let label = if expanded { "Close" } else { "Open" };
+        let label = if expanded {
+            crate::i18n::tr("Close")
+        } else {
+            crate::i18n::tr("Open")
+        };
         let enter = ItemAction::Follow.shortcut().map(text::key_hint);
         let mut button = egui::Button::new(text::ui(label));
         if let Some(hint) = &enter {
@@ -973,7 +1003,7 @@ impl View<'_> {
             ui.close();
         }
         let has_address = self.classes.get(index).and_then(|c| c.address).is_some();
-        let mut xrefs = egui::Button::new(text::ui("Xrefs to Its Table"));
+        let mut xrefs = egui::Button::new(text::ui(crate::i18n::tr("Xrefs to Its Table")));
         if let Some(hint) = ItemAction::Xrefs.shortcut().map(text::key_hint) {
             xrefs = xrefs.shortcut_text(text::caption(hint));
         }
@@ -981,7 +1011,10 @@ impl View<'_> {
             picked = Some(OwnEntry::Xrefs);
             ui.close();
         }
-        if ui.add(egui::Button::new(text::ui("Copy Name"))).clicked() {
+        if ui
+            .add(egui::Button::new(text::ui(crate::i18n::tr("Copy Name"))))
+            .clicked()
+        {
             picked = Some(OwnEntry::CopyName);
             ui.close();
         }
@@ -1064,7 +1097,10 @@ impl View<'_> {
             }
             RowKind::Failed { message, .. } => {
                 ui.add_space(GLYPH_W);
-                if ui.add(widgets::small_action("Retry")).clicked() {
+                if ui
+                    .add(widgets::small_action(crate::i18n::tr("Retry")))
+                    .clicked()
+                {
                     pick = Some(CellPick::Meta);
                 }
                 cell(ui, text::caption(name).color(DARK.bad), Some(message));
@@ -1073,7 +1109,7 @@ impl View<'_> {
                 ui.add_space(GLYPH_W);
                 if ui
                     .add(widgets::small_action(name))
-                    .on_hover_text("Read the next page of this class")
+                    .on_hover_text(crate::i18n::tr("Read the next page of this class"))
                     .clicked()
                 {
                     pick = Some(CellPick::Meta);
@@ -1089,22 +1125,34 @@ impl View<'_> {
                 let class = &self.classes[*index];
                 match (class.source, class.inferred) {
                     (_, true) => (
-                        "Inferred",
+                        crate::i18n::tr("Inferred"),
                         DARK.inferred,
-                        "A vtable without RTTI, found from code that stores its address",
+                        crate::i18n::tr(
+                            "A vtable without RTTI, found from code that stores its address",
+                        ),
                     ),
                     (ClassSource::Cpp, false) => (
                         "RTTI",
                         DARK.observed,
-                        "Read from the image's RTTI structures and symbols",
+                        crate::i18n::tr("Read from the image's RTTI structures and symbols"),
                     ),
-                    _ => ("Metadata", DARK.observed, "Read from the image's metadata"),
+                    _ => (
+                        crate::i18n::tr("Metadata"),
+                        DARK.observed,
+                        crate::i18n::tr("Read from the image's metadata"),
+                    ),
                 }
             }
-            RowKind::Member(member) if member.inferred => {
-                ("Inferred", DARK.inferred, inferred_why(member))
-            }
-            RowKind::Member(_) => ("Observed", DARK.observed, "Read from the image"),
+            RowKind::Member(member) if member.inferred => (
+                crate::i18n::tr("Inferred"),
+                DARK.inferred,
+                inferred_why(member),
+            ),
+            RowKind::Member(_) => (
+                crate::i18n::tr("Observed"),
+                DARK.observed,
+                crate::i18n::tr("Read from the image"),
+            ),
             _ => return,
         };
         cell(ui, text::caption(word).color(color), Some(tip));
@@ -1131,19 +1179,19 @@ impl View<'_> {
 /// Why a member is inferred, for its Basis tooltip.
 fn inferred_why(member: &Member) -> &'static str {
     match member.kind {
-        MemberKind::Slot if member.detail.is_some() => {
-            "The slot's value is read from the table; its name is made up by the engine"
-        }
-        MemberKind::Slot | MemberKind::Method | MemberKind::AccessFunction => {
-            "The address is read from the image; that a function starts there is inferred"
-        }
-        MemberKind::Constructor | MemberKind::Destructor => {
-            "Found from a function that writes the class's vtable: a constructor or destructor, or code one was inlined into"
-        }
+        MemberKind::Slot if member.detail.is_some() => crate::i18n::tr(
+            "The slot's value is read from the table; its name is made up by the engine",
+        ),
+        MemberKind::Slot | MemberKind::Method | MemberKind::AccessFunction => crate::i18n::tr(
+            "The address is read from the image; that a function starts there is inferred",
+        ),
+        MemberKind::Constructor | MemberKind::Destructor => crate::i18n::tr(
+            "Found from a function that writes the class's vtable: a constructor or destructor, or code one was inlined into",
+        ),
         MemberKind::VTable => {
-            "A table found from code that stores its address; its end is inferred"
+            crate::i18n::tr("A table found from code that stores its address; its end is inferred")
         }
-        _ => "Inferred by the engine",
+        _ => crate::i18n::tr("Inferred by the engine"),
     }
 }
 
@@ -1159,14 +1207,16 @@ fn class_tip(class: &ClassRow) -> String {
             line.push_str(&format!(" at offset {offset}"));
         }
         if base.is_virtual {
-            line.push_str(" (virtual)");
+            line.push_str(crate::i18n::tr(" (virtual)"));
         }
         tip.push_str(&line);
     }
     if let Some(address) = class.address {
         tip.push_str(&format!("\n{}", text::addr(address)));
     }
-    tip.push_str("\nEnter opens it, X lists its table's references");
+    tip.push_str(crate::i18n::tr(
+        "\nEnter opens it, X lists its table's references",
+    ));
     text::display_text(&tip, 1024, true)
 }
 
@@ -1180,11 +1230,11 @@ fn member_tip(member: &Member, name: &str) -> String {
         tip.push_str(&format!("\n{}", text::addr(address)));
     }
     if member.class.is_some() {
-        tip.push_str("\nEnter selects this class");
+        tip.push_str(crate::i18n::tr("\nEnter selects this class"));
     } else if member.function {
-        tip.push_str("\nEnter opens the function");
+        tip.push_str(crate::i18n::tr("\nEnter opens the function"));
     } else if member.address.is_some() {
-        tip.push_str("\nEnter shows its bytes");
+        tip.push_str(crate::i18n::tr("\nEnter shows its bytes"));
     }
     if member.inferred {
         tip.push_str(&format!("\n{}", inferred_why(member)));

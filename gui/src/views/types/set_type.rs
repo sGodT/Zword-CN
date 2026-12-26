@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! Set Type… (Y): a C type for a pseudocode variable or parameter, a
 //! prototype for a function, a type (and name) for a global, written with
 //! `apply_type`. And a struct field's rename, written through the type
@@ -82,9 +83,10 @@ impl SetTarget {
     /// The item and where it is, for the line under the title.
     pub fn describe(&self) -> String {
         match self {
-            SetTarget::Signature { address, .. } => {
-                format!("The prototype of the function at {}", text::addr(*address))
-            }
+            SetTarget::Signature { address, .. } => crate::i18n::render(
+                "The prototype of the function at {0}",
+                &[("0", format!("{}", text::addr(*address)))],
+            ),
             SetTarget::Parameter {
                 function, shown, ..
             } => format!(
@@ -229,7 +231,7 @@ pub fn apply(
             return Ok((write, request));
         }
     }
-    Err("Nothing to apply.".into())
+    Err(crate::i18n::tr("Nothing to apply.").into())
 }
 
 /// The write for an applied type, when the engine stored it.
@@ -435,7 +437,7 @@ impl SetTypeDialog {
                 let enter = self.fields(ui, &target);
                 if !self.choices.is_empty() && !target.takes_prototype() {
                     ui.horizontal_wrapped(|ui| {
-                        ui.label(text::caption("Stored:").color(DARK.text_muted));
+                        ui.label(text::caption(crate::i18n::tr("Stored:")).color(DARK.text_muted));
                         for choice in self.choices.iter().take(CHOICES).cloned().collect::<Vec<_>>() {
                             let ty = target.type_for(&choice).unwrap_or(choice);
                             if ui.add(widgets::small_action(&ty)).clicked() {
@@ -450,15 +452,15 @@ impl SetTypeDialog {
                             .color(DARK.text_muted),
                     )
                     .on_hover_text(
-                        "A declared signature shows the parameter's type at every use and at the callers. If the engine rejects it, the parameter is typed as a variable.",
+                        crate::i18n::tr("A declared signature shows the parameter's type at every use and at the callers. If the engine rejects it, the parameter is typed as a variable."),
                     );
                 }
                 self.answer_ui(ui);
                 ui.horizontal(|ui| {
                     if !target.takes_prototype()
                         && ui
-                            .add_enabled(!self.applying, widgets::small_action("Define a Type…"))
-                            .on_hover_text("Write a struct in C and apply it here")
+                            .add_enabled(!self.applying, widgets::small_action(crate::i18n::tr("Define a Type…")))
+                            .on_hover_text(crate::i18n::tr("Write a struct in C and apply it here"))
                             .clicked()
                     {
                         output = Some(SetTypeOutput::Define(target.clone()));
@@ -466,16 +468,16 @@ impl SetTypeDialog {
                     }
                     if self.applying {
                         ui.spinner();
-                        ui.label(text::caption("Applying…"));
+                        ui.label(text::caption(crate::i18n::tr("Applying…")));
                     }
                 });
                 let can = !self.applying && !self.text.trim().is_empty();
                 let cancel = if self.answer.as_ref().is_some_and(|a| a.status.stored()) {
-                    "Close"
+                    crate::i18n::tr("Close")
                 } else {
-                    "Cancel"
+                    crate::i18n::tr("Cancel")
                 };
-                match buttons(ui, cancel, "Apply", can) {
+                match buttons(ui, cancel, crate::i18n::tr("Apply"), can) {
                     Some(widgets::DialogButton::Cancel) => close = true,
                     Some(widgets::DialogButton::Primary) => start = true,
                     None if enter && can => start = true,
@@ -498,9 +500,9 @@ impl SetTypeDialog {
     fn fields(&mut self, ui: &mut Ui, target: &SetTarget) -> bool {
         let code = text::code_font(ui.style());
         let label = if target.takes_prototype() {
-            "Prototype"
+            crate::i18n::tr("Prototype")
         } else {
-            "Type"
+            crate::i18n::tr("Type")
         };
         widgets::subheader(ui, label);
         let id = ui.make_persistent_id("set_type_text");
@@ -611,14 +613,14 @@ fn buttons(
 /// decompiler's own struct.
 fn current_line(ui: &mut Ui, current: &str, prototype: bool) {
     ui.horizontal_wrapped(|ui| {
-        let lead = if prototype { "Shown as" } else { "Now" };
+        let lead = if prototype { crate::i18n::tr("Shown as") } else { crate::i18n::tr("Now") };
         ui.label(text::caption(lead).color(DARK.text_muted));
         ui.label(text::code(current));
         if let Some((_, name)) = crate::mcp::types::struct_name(current)
             && is_inferred_name(&name)
         {
-            ui.label(text::caption("Inferred").color(DARK.inferred)).on_hover_text(
-                "The decompiler inferred this struct from the accesses in the code; it is not stored.",
+            ui.label(text::caption(crate::i18n::tr("Inferred")).color(DARK.inferred)).on_hover_text(
+                crate::i18n::tr("The decompiler inferred this struct from the accesses in the code; it is not stored."),
             );
         }
     });
@@ -829,7 +831,7 @@ impl FieldRename {
                     Some(inferred) => {
                         ui.horizontal_wrapped(|ui| {
                             ui.label(text::code(format!("{} {}", target.kind.label(), target.name)));
-                            ui.label(text::caption("Inferred").color(DARK.inferred));
+                            ui.label(text::caption(crate::i18n::tr("Inferred")).color(DARK.inferred));
                         });
                         ui.label(
                             text::caption(format!(
@@ -839,7 +841,7 @@ impl FieldRename {
                             .color(DARK.text_muted),
                         );
                         ui.add_space(tokens::S2);
-                        widgets::subheader(ui, "Struct name");
+                        widgets::subheader(ui, crate::i18n::tr("Struct name"));
                         ui.add_enabled(
                             !self.saving,
                             TextEdit::singleline(&mut self.struct_name)
@@ -850,7 +852,7 @@ impl FieldRename {
                     }
                 }
                 ui.add_space(tokens::S2);
-                widgets::subheader(ui, "Field name");
+                widgets::subheader(ui, crate::i18n::tr("Field name"));
                 let id = ui.make_persistent_id("field_name");
                 if self.focus_frames > 0 && !ui.is_sizing_pass() {
                     if std::mem::take(&mut self.select_all) {
@@ -875,7 +877,7 @@ impl FieldRename {
                 }
                 let enter = field.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter));
                 if !self.new_name.trim().is_empty() && !is_identifier(self.new_name.trim()) {
-                    ui.label(text::caption("A field name is a C identifier.").color(DARK.warn));
+                    ui.label(text::caption(crate::i18n::tr("A field name is a C identifier.")).color(DARK.warn));
                 }
                 if let Some(error) = &self.error {
                     crate::overview::error_line(ui, error);
@@ -883,11 +885,11 @@ impl FieldRename {
                 if self.saving {
                     ui.horizontal(|ui| {
                         ui.spinner();
-                        ui.label(text::caption("Saving…"));
+                        ui.label(text::caption(crate::i18n::tr("Saving…")));
                     });
                 }
                 let can = !self.saving && self.valid();
-                match buttons(ui, "Cancel", "Save", can) {
+                match buttons(ui, crate::i18n::tr("Cancel"), crate::i18n::tr("Save"), can) {
                     Some(widgets::DialogButton::Cancel) => close = true,
                     Some(widgets::DialogButton::Primary) => start = true,
                     None if enter && can => start = true,
@@ -932,9 +934,9 @@ fn rename(
                         target.name
                     )
                 })?;
-            let decl = row
-                .decl
-                .ok_or("The server did not return its declaration.")?;
+            let decl = row.decl.ok_or(crate::i18n::tr(
+                "The server did not return its declaration.",
+            ))?;
             let renamed = rename_field(&decl, &target.field, new_name).ok_or_else(|| {
                 format!(
                     "{} {} has no field {}.",
@@ -967,7 +969,7 @@ fn rename(
                     .map(|r| format!("{} {}: {}", r.kind.label(), r.name, r.message))
             })
             .or(defined.reply.message.clone())
-            .unwrap_or_else(|| "The server did not store the type.".into());
+            .unwrap_or_else(|| crate::i18n::tr("The server did not store the type.").into());
         return Err(reason);
     }
     let mut steps: Vec<TypeStep> = defined.steps;

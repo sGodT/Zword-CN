@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! The app's dialogs: Settings, Log, Keyboard Shortcuts, About and Help,
 //! and the agent notice.
 
@@ -19,7 +20,7 @@ impl ZwordApp {
             - tokens::STATUS_H
             - 2.0 * tokens::S6)
             .max(tokens::ROW * 6.0);
-        widgets::dialog("Keyboard Shortcuts")
+        widgets::dialog(crate::i18n::tr("Keyboard Shortcuts"))
             .open(&mut self.show_shortcuts)
             // A fixed window keeps its default size as its room: give it
             // the whole height; it shrinks to the rows it has.
@@ -28,7 +29,7 @@ impl ZwordApp {
                 room + tokens::HEADER_H + tokens::S6,
             ))
             .show(ctx, |ui| {
-                close = widgets::dialog_header(ui, "Keyboard Shortcuts");
+                close = widgets::dialog_header(ui, crate::i18n::tr("Keyboard Shortcuts"));
                 // Menus side by side in columns as tall as the room, so
                 // every row is in view; scrolls only in a tiny window.
                 let columns = shortcut_columns(&rows, room);
@@ -57,28 +58,37 @@ impl ZwordApp {
         self.show_shortcuts &= !close;
         let engine = self.tabs.get(self.active).and_then(Tab::engine);
         let mut close = false;
-        widgets::dialog("About Zword")
+        widgets::dialog(crate::i18n::tr("About Zword"))
             .open(&mut self.show_about)
             .show(ctx, |ui| {
-                close = widgets::dialog_header(ui, "About Zword");
+                close = widgets::dialog_header(ui, crate::i18n::tr("About Zword"));
                 ui.label(text::ui(crate::paths::TITLE));
+                ui.label(text::caption(crate::i18n::tr(
+                    "Unofficial community edition based on sai2fast/zword",
+                )));
                 if let Some(info) = &engine {
-                    ui.label(text::ui(format!("Engine {} {}", info.name, info.version)));
+                    ui.label(text::ui(crate::i18n::render(
+                        "Engine {0} {1}",
+                        &[
+                            ("0", format!("{}", info.name)),
+                            ("1", format!("{}", info.version)),
+                        ],
+                    )));
                 }
-                ui.label(text::caption(
+                ui.label(text::caption(crate::i18n::tr(
                     "Talks to zword-mcp only; analyzed files are never executed.",
-                ));
+                )));
             });
         self.show_about &= !close;
         let mut close = false;
-        widgets::dialog("Zword Help")
+        widgets::dialog(crate::i18n::tr("Zword Help"))
             .open(&mut self.show_help)
             .default_width(HELP_WIDTH)
             .show(ctx, |ui| {
-                close = widgets::dialog_header(ui, "Zword Help");
+                close = widgets::dialog_header(ui, crate::i18n::tr("Zword Help"));
                 for (title, body) in HELP {
-                    ui.label(text::header(*title));
-                    ui.add(egui::Label::new(text::ui(*body)).wrap());
+                    ui.label(text::header(crate::i18n::tr(title)));
+                    ui.add(egui::Label::new(text::ui(crate::i18n::tr(body))).wrap());
                     ui.add_space(tokens::S3);
                 }
             });
@@ -144,15 +154,15 @@ fn shortcut_rows(menus: &[menu::Menu]) -> Vec<ShortcutRow> {
         }
     }
     let key = |modifiers, key| shortcuts::native(KeyboardShortcut::new(modifiers, key));
-    rows.push(ShortcutRow::Group("Views and tabs".into()));
+    rows.push(ShortcutRow::Group(crate::i18n::tr("Views and tabs").into()));
     rows.push(ShortcutRow::Key(
-        "Toggle Graph".into(),
+        crate::i18n::tr("Toggle Graph").into(),
         key(Modifiers::NONE, Key::Space),
     ));
     // The tab's own keys (`tab/input.rs`): the focused pane takes the
     // cursor keys; in the function list they browse functions.
     rows.push(ShortcutRow::Key(
-        "Next / Previous Pane".into(),
+        crate::i18n::tr("Next / Previous Pane").into(),
         format!(
             "{} / {}",
             key(Modifiers::NONE, Key::Tab),
@@ -160,7 +170,7 @@ fn shortcut_rows(menus: &[menu::Menu]) -> Vec<ShortcutRow> {
         ),
     ));
     rows.push(ShortcutRow::Key(
-        "Move the Cursor in the Pane".into(),
+        crate::i18n::tr("Move the Cursor in the Pane").into(),
         [
             Key::ArrowUp,
             Key::ArrowDown,
@@ -173,11 +183,11 @@ fn shortcut_rows(menus: &[menu::Menu]) -> Vec<ShortcutRow> {
         .join(" / "),
     ));
     rows.push(ShortcutRow::Key(
-        "Back from a Followed Name".into(),
+        crate::i18n::tr("Back from a Followed Name").into(),
         key(Modifiers::NONE, Key::Escape),
     ));
     rows.push(ShortcutRow::Key(
-        "Next / Previous Tab".into(),
+        crate::i18n::tr("Next / Previous Tab").into(),
         format!(
             "{} / {}",
             key(Modifiers::CTRL, Key::Tab),

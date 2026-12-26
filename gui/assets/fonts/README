@@ -1,6 +1,6 @@
 Fonts bundled into zword-gui (loaded with include_bytes! in src/theme/fonts.rs)
 
-Both families are licensed under the SIL Open Font License, Version 1.1.
+The original two families are licensed under the SIL Open Font License, Version 1.1.
 The licence texts are kept next to the files and must ship with them.
 
 Inter 4.1
@@ -31,3 +31,13 @@ File checksums (sha256)
 
 The files are unmodified. egui's own emoji fonts stay as the fallback for
 symbols the two families lack.
+
+Modified for Zword-CN (additional Simplified Chinese fallback)
+Han UI CN Regular, SIL Open Font License 1.1, see NotoSC-OFL.txt
+  Source https://github.com/google/fonts/tree/main/ofl/notosanssc
+  NotoSansSC[wght].ttf, Git blob fb0637bafbcd804fe32152370a1225990745b4bc
+  SHA-256 a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af0da
+  Derived with fontTools by instantiating the variable font at wght=400.
+  The derived static font has a new name. Original copyright retained.
+
+1b7274b033972dcf912e0afe0751cfdc27a5dfdf4745ca8385ef51a00185dfab  HanUICN-Regular.ttf

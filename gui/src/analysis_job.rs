@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! Whole-binary analysis: one sweep job per tab, polled on its own thread,
 //! the queue that starts automatic analyses a few at a time, and reading
 //! what the store already holds for an artifact a session opened.
@@ -169,7 +170,9 @@ impl AnalysisTask {
         sweep_id: Option<String>,
         ctx: egui::Context,
     ) -> Result<Self, String> {
-        let client = worker.client().ok_or("zword-mcp is not running.")?;
+        let client = worker
+            .client()
+            .ok_or(crate::i18n::tr("zword-mcp is not running."))?;
         let (send, updates) = mpsc::channel();
         let cancelled = Arc::new(AtomicBool::new(false));
         let abandoned = Arc::new(AtomicBool::new(false));

@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! One background read at a time for a binary-wide pane.
 //!
 //! A pane owns a [`Remote`], starts a job with [`Remote::request`] and takes
@@ -101,7 +102,7 @@ fn panic_message(panic: &(dyn std::any::Any + Send)) -> String {
         .or_else(|| panic.downcast_ref::<String>().cloned());
     match said {
         Some(message) => format!("The request failed: {message}"),
-        None => "The request failed.".into(),
+        None => crate::i18n::tr("The request failed.").into(),
     }
 }
 

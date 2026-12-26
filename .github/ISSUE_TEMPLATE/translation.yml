@@ -1,0 +1,25 @@
+name: 中文界面反馈
+description: 翻译、字体、快捷键和界面显示问题
+title: "[中文界面] "
+body:
+  - type: markdown
+    attributes:
+      value: 请隐去本机路径、会话标识和文件内容，无需上传样例。
+  - type: input
+    id: version
+    attributes:
+      label: 社区版版本、系统版本和显示缩放
+    validations:
+      required: true
+  - type: textarea
+    id: location
+    attributes:
+      label: 操作步骤、菜单路径和当前文字
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期显示或推荐译法
+    validations:
+      required: true

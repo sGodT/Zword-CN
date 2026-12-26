@@ -1,4 +1,5 @@
 // theme-lint: 0
+// Modified for Zword-CN: localize the desktop UI (Apache-2.0).
 //! The eframe application: the menus, the open tabs and the panes of the
 //! active tab. Each [`Tab`] owns one document (its own worker and
 //! `zword-mcp`); the app owns what they share: settings, the per-file
@@ -200,6 +201,7 @@ impl ZwordApp {
             .storage
             .and_then(|s| eframe::get_value(s, eframe::APP_KEY))
             .unwrap_or_default();
+        settings.language.activate();
         style::install(&cc.egui_ctx);
         crate::file_dialog::set_parent(cc);
         let mut app = Self::with_context(&cc.egui_ctx, settings, options.clone());
@@ -215,7 +217,9 @@ impl ZwordApp {
         }
         #[cfg(not(feature = "qa"))]
         if std::env::var_os("ZWORD_GUI_QA_SCRIPT").is_some() {
-            app.error("ZWORD_GUI_QA_SCRIPT is ignored: this build has no QA hook (feature qa).");
+            app.error(crate::i18n::tr(
+                "ZWORD_GUI_QA_SCRIPT is ignored: this build has no QA hook (feature qa).",
+            ));
         }
         app.start(cc, options);
         app
@@ -300,7 +304,10 @@ impl ZwordApp {
             .clone()
             .unwrap_or_else(|| PathBuf::from(s.store.trim()));
         if store.as_os_str().is_empty() {
-            return Err("No store directory is available. Choose one in Settings.".into());
+            return Err(crate::i18n::tr(
+                "No store directory is available. Choose one in Settings.",
+            )
+            .into());
         }
         Ok(ServerSettings {
             executable: found.path().to_path_buf(),
