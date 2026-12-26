@@ -297,6 +297,19 @@ impl ZwordApp {
         let Some(script) = self.qa.as_mut() else {
             return;
         };
+        // A minimized Windows viewport can have a zero-width GL surface.
+        // Do not consume a scripted capture until a frame can actually be read.
+        if raw_input.viewport().minimized == Some(true)
+            || raw_input
+                .screen_rect
+                .is_some_and(|rect| !rect.is_positive())
+            || raw_input
+                .viewport()
+                .inner_rect
+                .is_some_and(|rect| !rect.is_positive())
+        {
+            return;
+        }
         let output = script.feed(raw_input, Instant::now());
         if let Some(path) = output.menu_dump {
             #[cfg(target_os = "macos")]
@@ -647,6 +660,7 @@ impl eframe::App for ZwordApp {
         let active = self.active;
         let log_detached = self.window_detached(Detachable::Log);
         if let Some(tab) = self.tabs.get_mut(active) {
+            tab.codex_panel(ui);
             // The code pane keeps MIN_CENTER: the side panes shrink, then
             // fold, before it narrows.
             let plan = pane_layout::plan(&ctx, ui.available_width(), tab.has_inspector());

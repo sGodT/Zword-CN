@@ -103,7 +103,7 @@ impl Tab {
                     anchor,
                     end: at,
                 });
-            } else if on_panes {
+            } else if on_panes && !pos.is_some_and(|pos| self.codex.contains(pos)) {
                 // A click elsewhere in the panes keeps a range only in a
                 // pane it did not touch.
                 self.nav.select.range = None;
@@ -183,7 +183,7 @@ impl Tab {
     /// The range still describes what is shown: the same function, with
     /// the pane's cursor at its end (a key or click that moved the cursor
     /// ends it).
-    fn range_is_current(&self, range: CodeRange) -> bool {
+    pub(super) fn range_is_current(&self, range: CodeRange) -> bool {
         let Some(view) = self.state.view.as_ref() else {
             return false;
         };
@@ -282,7 +282,7 @@ impl Tab {
     }
 
     /// The instruction indices of a disassembly range, first to last.
-    fn instruction_indices(&self, range: CodeRange) -> Option<RangeInclusive<usize>> {
+    pub(super) fn instruction_indices(&self, range: CodeRange) -> Option<RangeInclusive<usize>> {
         let instructions = &self.state.view.as_ref()?.instructions;
         let index = |address| instructions.iter().position(|i| i.address == address);
         let (a, b) = (index(range.anchor)?, index(range.end)?);

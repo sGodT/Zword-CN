@@ -1124,7 +1124,7 @@ fn editor_title(target: &AnnotationTarget, fields: EditorFields, prefill: &Prefi
             format!("Annotate {}", prefill.name)
         }
         (AnnotationTarget::Function(_), EditorFields::Comment) => {
-            format!("Comment on {}", prefill.name)
+            crate::i18n::render("Comment on {name}", &[("name", prefill.name.clone())])
         }
         (AnnotationTarget::Function(_), EditorFields::Name) => {
             crate::i18n::render("Rename Function {0}", &[("0", format!("{}", prefill.name))])
@@ -1134,7 +1134,7 @@ fn editor_title(target: &AnnotationTarget, fields: EditorFields, prefill: &Prefi
             format!("Rename {} at {}", prefill.name, text::addr(*address))
         }
         (AnnotationTarget::AddressComment(address), _) => {
-            format!("Comment at {}", text::addr(*address))
+            crate::i18n::render("Comment at {address}", &[("address", text::addr(*address))])
         }
     }
 }
@@ -1157,10 +1157,14 @@ fn saved_notice(save: &AnnotationSave) -> String {
             crate::i18n::tr("Comment removed").to_owned()
         }
         (None, Some(_)) => match &save.target {
-            AnnotationTarget::AddressComment(address) => {
-                format!("Comment saved at {}", text::addr(*address))
-            }
-            _ => format!("Comment saved on {}", save.start.name),
+            AnnotationTarget::AddressComment(address) => crate::i18n::render(
+                "Comment saved at {address}",
+                &[("address", text::addr(*address))],
+            ),
+            _ => crate::i18n::render(
+                "Comment saved on {name}",
+                &[("name", save.start.name.clone())],
+            ),
         },
         _ => format!("Saved annotations of {}", save.start.name),
     }

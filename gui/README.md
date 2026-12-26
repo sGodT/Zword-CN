@@ -1,4 +1,4 @@
-# Zword-CN 0.1.0 (Zword 0.2.5)
+# Zword-CN 0.2.0-dev (Zword 0.2.5)
 
 Modified for the unofficial community edition. See the [Chinese guide](../docs/zh-CN/QUICKSTART.md) for the community archives, language picker and Codex sessions. The default profile now uses the application ID zword-cn. The notes below describe the upstream desktop preview.
 

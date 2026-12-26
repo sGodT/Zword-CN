@@ -175,6 +175,15 @@ impl AnnotationEditor {
         &self.comment
     }
 
+    /// Keep any existing comment. The normal revision check still runs before Save.
+    pub(crate) fn append_suggestion(&mut self, suggestion: &str) {
+        if !self.comment.trim().is_empty() {
+            self.comment.push('\n');
+        }
+        self.comment.push_str(suggestion.trim());
+        self.select_all = false;
+    }
+
     /// Whether a shown field differs from what the editor started from.
     pub fn dirty(&self) -> bool {
         (self.fields.name() && self.rename != self.start.name)
@@ -502,9 +511,9 @@ impl AnnotationEditor {
                 );
                 self.focused(&field, !first_is_name);
                 let save = KeyboardShortcut::new(Modifiers::COMMAND, Key::Enter);
-                ui.label(text::caption(format!(
-                    "{} saves · Enter adds a line",
-                    text::key_hint(save)
+                ui.label(text::caption(crate::i18n::render(
+                    "{shortcut} saves · Enter adds a line",
+                    &[("shortcut", text::key_hint(save))],
                 )));
             }
         });

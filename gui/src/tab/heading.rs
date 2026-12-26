@@ -37,29 +37,32 @@ pub(super) struct HeadingState {
 /// "131 complete · 2 partial", with unsupported and failed counts only
 /// when there are any.
 pub(crate) fn totals_text([complete, partial, unsupported, failed]: [u64; 4]) -> String {
-    let mut text = format!(
-        "{} complete · {} partial",
-        text::grouped(complete),
-        text::grouped(partial)
-    );
+    let mut parts = vec![
+        result_count(complete, "complete"),
+        result_count(partial, "partial"),
+    ];
     if unsupported > 0 {
-        text.push_str(&format!(" · {} unsupported", text::grouped(unsupported)));
+        parts.push(result_count(unsupported, "unsupported"));
     }
     if failed > 0 {
-        text.push_str(&format!(" · {} failed", text::grouped(failed)));
+        parts.push(result_count(failed, "failed"));
     }
-    text
+    parts.join(" · ")
+}
+
+fn result_count(count: u64, word: &str) -> String {
+    format!("{} {}", text::grouped(count), crate::i18n::tr(word))
 }
 
 /// Every count, for the tooltip.
 fn totals_tip([complete, partial, unsupported, failed]: [u64; 4]) -> String {
-    format!(
-        "{} complete · {} partial · {} unsupported · {} failed",
-        text::grouped(complete),
-        text::grouped(partial),
-        text::grouped(unsupported),
-        text::grouped(failed)
-    )
+    [
+        result_count(complete, "complete"),
+        result_count(partial, "partial"),
+        result_count(unsupported, "unsupported"),
+        result_count(failed, "failed"),
+    ]
+    .join(" · ")
 }
 
 /// The status after an analysis stopped, in one run: "Analyzed · 131
@@ -486,6 +489,8 @@ impl Tab {
         {
             self.open_quick_open();
         }
+        widgets::vrule(ui);
+        self.codex_button(ui);
         widgets::vrule(ui);
         self.analysis_controls(ui);
         if self.analysis.is_none()

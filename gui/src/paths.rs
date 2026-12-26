@@ -24,7 +24,7 @@ use std::sync::OnceLock;
 /// The eframe application ID, which names the default profile folder.
 pub const APP_ID: &str = "zword-cn";
 /// Keep the user-facing title independent of the persistent application ID.
-pub const TITLE: &str = "Zword-CN 0.1.0 (Zword 0.2.5)";
+pub const TITLE: &str = "Zword-CN 0.2.0-dev (Zword 0.2.5)";
 /// eframe's settings file inside a profile, as in its default folder.
 pub const SETTINGS_FILE: &str = "app.ron";
 /// Environment override for the profile directory.

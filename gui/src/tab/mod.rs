@@ -29,6 +29,7 @@ use crate::views::inspection::DetailPanel;
 
 mod annotate;
 mod changes;
+mod codex;
 mod decompile;
 #[cfg(test)]
 mod document_retry;
@@ -231,6 +232,7 @@ pub struct Tab {
     input: InputState,
     nav: NavState,
     heading: HeadingState,
+    codex: codex::Chat,
     panes: PanesState,
     hex: HexState,
     annotate: AnnotateState,
@@ -293,6 +295,7 @@ impl Tab {
             input: InputState::default(),
             nav: NavState::default(),
             heading: HeadingState::default(),
+            codex: codex::Chat::default(),
             panes: PanesState::default(),
             hex: HexState::default(),
             annotate: AnnotateState::default(),

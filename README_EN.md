@@ -2,9 +2,13 @@
 
 [简体中文](README.md) · [Upstream README](README.upstream.md) · [Source and notices](docs/zh-CN/UPSTREAM.md)
 
-Zword-CN is an independent community edition of [sai2fast/zword](https://github.com/sai2fast/zword) v0.2.5. Version 0.1.0 focuses on the Windows x64 desktop. The CLI, engine and MCP protocol retain the upstream version.
+Zword-CN is an independent community edition of [sai2fast/zword](https://github.com/sai2fast/zword) v0.2.5. Version 0.2.0-dev focuses on the Windows x64 desktop. The CLI, engine and MCP protocol retain the upstream version.
 
 ![Zword-CN showing the same function with English controls and a Chinese filename](docs/zh-CN/en-main.png)
+
+## Embedded Codex panel
+
+Click Codex on the toolbar after opening a file. Select pseudocode or assembly, review the preview, and ask a question with Ctrl+Enter. Replies are in Simplified Chinese. Optional automatic explanations send a stable selection after one second. The comment action opens an editable draft for explicit review and saving. A signed-in local Codex CLI is required. Selected code, location, the question and recent matching turns are sent to the model service. See [the panel guide](docs/zh-CN/CODEX.md).
 
 ## Start
 
