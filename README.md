@@ -3,18 +3,20 @@
 </p>
 
 <h1 align="center">Zword-CN</h1>
-<p align="center">Windows x64 中文桌面社区版 · v4.0.0 · 基于 Zword 0.2.5</p>
+<p align="center">Windows x64 中文桌面社区版 · v5.0.0 · 基于 Zword 0.2.5</p>
 <p align="center"><a href="README_EN.md">English</a> · <a href="docs/zh-CN/QUICKSTART.md">快速上手</a> · <a href="docs/zh-CN/DEVELOPMENT.md">参与开发</a> · <a href="README.upstream.md">上游原文</a></p>
 
 Zword-CN 在 [sai2fast/zword](https://github.com/sai2fast/zword) 的基础上修改桌面界面，提供简体中文、English 和跟随系统三种语言选项。在同一个窗口里选择函数、阅读伪代码、对照反汇编，也可以把当前位置交给 Codex 继续解释。项目由社区独立维护。
 
-![4.0 中文工作台显示文件对比、调用关系图、函数列表、加七示例和实际指令](docs/zh-CN/cn-v4-workspace.png)
+![5.0 中文工作台显示文件对比、调用关系图、函数列表、加七示例和实际指令](docs/zh-CN/cn-v5-workspace.png)
 
-## 4.0.0 工作台
+## 5.0.0 工作台
 
-- **v3.1 稳定性**。项目分开保存对话和收藏。后台保存变动的记录，保留加密草稿。知识库建立本机索引，任务中心支持停止模型请求、取消分析、关闭加载中的标签页和清理检索缓存。
-- **v3.5 AI 阅读**。可以预览请求、保存模型配置、分段汇总、按行或分段生成注释草稿。可选第三次请求让主模型复核两份回答。知识库支持带文件名和行号的检索摘录。
-- **v4.0 桌面工作区**。增加项目仪表盘、阅读时间线、中文阅读报告、索引差异统计、自定义工具栏和布局文件。助手、函数列表、检查器和任务中心支持拖动停靠。原生独立窗口可用于日志、智能体和图。
+[用三个示例文件试用本地检索和扩展](docs/zh-CN/examples/README.md)
+
+- **v4.1 项目与队列**。不同文件的批量任务可在后台继续，失败后保留当前段。启用保存后可恢复队列，继续前需要确认。项目有独立标识，支持复制、归档、恢复和加密导入导出。
+- **v4.5 阅读助手**。用本机词向量和关键词检索资料，预览项目背景、已核实笔记和引用。模型菜单可分配主模型、复核、本地摘要和报告角色，显示估算用量与费用。
+- **v5.0 工作台**。从启动页打开项目或资料库，固定常用函数，切换独立助手窗口、紧凑活动栏与组合面板。知识图谱连接项目、文件和已核实笔记。报告模板支持 Markdown 预览。
 
 [版本记录](CHANGELOG-CN.md) · [路线图](ROADMAP.md) · [快速入门](docs/zh-CN/QUICKSTART.md) · [问题反馈](https://github.com/sGodT/Zword-CN/issues/new/choose)
 
@@ -41,7 +43,7 @@ Zword-CN 在 [sai2fast/zword](https://github.com/sai2fast/zword) 的基础上修
 
 ## 从打开文件到询问 Codex
 
-1. **选择安装包。** 可双击独立安装程序 `Zword-CN-v4.0.0-windows-x64-setup.exe`，或选择完整包 `Zword-CN-v4.0.0-windows-x64.zip`。已有 0.2.5 引擎时可选 `-gui-only.zip`。核对 `SHA256SUMS` 后解压，双击 `zword-gui.exe`。二进制未经代码签名。可在本仓库的 Releases 页面查看已公开的版本，或[从源码构建](docs/zh-CN/DEVELOPMENT.md)。
+1. **选择安装包。** 可双击独立安装程序 `Zword-CN-v5.0.0-windows-x64-setup.exe`，或选择完整包 `Zword-CN-v5.0.0-windows-x64.zip`。已有 0.2.5 引擎时可选 `-gui-only.zip`。核对 `SHA256SUMS` 后解压，双击 `zword-gui.exe`。二进制未经代码签名。可在本仓库的 Releases 页面查看已公开的版本，或[从源码构建](docs/zh-CN/DEVELOPMENT.md)。
 2. **切换语言。** 在首页下拉框选择简体中文，或通过 **文件 → 设置 → 外观 → 语言** 更改。程序会记住选择。默认界面配置与原版分开，使用同一分析库时双方仍可看到已保存的分析结果。
 3. **查看代码。** 用 Ctrl+O 打开获授权的样例。选择左侧函数，对照中间的伪代码与右侧原始指令。上图中的 `add_seven` 保留英文符号，右侧可以核对加七操作。
 4. **连接外部 Codex 会话（可选）。** 配置 Zword MCP 后，在 **文件 → 连接智能体会话** 选择当前会话。选中代码，点击 **询问 AI**，检查并把定位提示词粘贴到同一对话。详见[配置示例](docs/zh-CN/QUICKSTART.md)。
@@ -49,7 +51,7 @@ Zword-CN 在 [sai2fast/zword](https://github.com/sai2fast/zword) 的基础上修
 <details>
 <summary>查看首页和语言选择器</summary>
 
-![Zword-CN 启动页](docs/zh-CN/cn-v4-home.png)
+![Zword-CN 启动页](docs/zh-CN/cn-v5-home.png)
 
 </details>
 

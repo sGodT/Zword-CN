@@ -15,10 +15,17 @@ pub(crate) struct Toolkit {
     #[serde(skip)]
     pub(crate) project: String,
     #[serde(skip)]
+    pub(crate) legacy_slot: Option<usize>,
+    #[serde(skip)]
     pub(crate) attachment: String,
     #[serde(skip)]
     pub(crate) index: Option<std::sync::Arc<Index>>,
     prompts: Vec<Template>,
+    roles: [Option<(Provider, String)>; 4],
+    pub(super) rates: [f32; 2],
+    pub(super) budget: usize,
+    #[serde(skip)]
+    pub(crate) brief: String,
     profiles: Vec<(Provider, String)>,
     #[serde(skip)]
     title: String,
@@ -36,6 +43,7 @@ pub(crate) enum Dock {
     #[default]
     Right,
     Floating,
+    Detached,
     Top,
     Bottom,
 }
@@ -234,6 +242,59 @@ impl Toolkit {
     }
     pub(super) fn models(&mut self, ui: &mut Ui, chat: &mut Chat) {
         ui.add_enabled_ui(!chat.busy(), |ui| {
+            ui.collapsing(tr("Model roles and estimates"), |ui| {
+                for (i, title) in [
+                    "Primary model",
+                    "Reviewer",
+                    "Local summary",
+                    "Report writer",
+                ]
+                .iter()
+                .enumerate()
+                {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(tr(title));
+                        let p = chat.studio.provider;
+                        if (i != 2 || matches!(p, Provider::Ollama | Provider::LmStudio))
+                            && (p == Provider::Codex || !chat.studio.model.trim().is_empty())
+                            && ui.small_button(tr("Assign current")).clicked()
+                        {
+                            self.roles[i] = Some((p, chat.studio.model.clone()));
+                        }
+                        if let Some((p, m)) = &self.roles[i]
+                            && chat.allowed(*p)
+                            && ui.small_button(format!("{} {m}", p.label())).clicked()
+                        {
+                            if i == 1 {
+                                chat.review = true;
+                                chat.reviewer = *p;
+                                chat.second_model = m.clone();
+                            } else {
+                                chat.studio.provider = *p;
+                                chat.studio.model = m.clone();
+                                chat.review = false;
+                                chat.auto = false;
+                                chat.studio.whole = i == 2;
+                            }
+                            chat.context.clear();
+                            chat.connection.clear();
+                            ui.close();
+                        }
+                    });
+                }
+                ui.label(tr("Input / output per million tokens"));
+                ui.horizontal(|ui| {
+                    for price in &mut self.rates {
+                        ui.add(egui::DragValue::new(price).range(0.0..=100000.0).speed(0.1));
+                    }
+                });
+                ui.label(tr("Context budget (estimate)"));
+                ui.add(
+                    egui::DragValue::new(&mut self.budget)
+                        .range(0..=2000000)
+                        .speed(100.),
+                );
+            });
             let pair = (chat.studio.provider, chat.studio.model.trim().to_owned());
             if pair.0 != Provider::Codex
                 && !pair.1.is_empty()
@@ -277,6 +338,7 @@ impl Toolkit {
                 (Dock::Left, "Dock left"),
                 (Dock::Right, "Dock right"),
                 (Dock::Floating, "Float panel"),
+                (Dock::Detached, "Separate assistant window"),
                 (Dock::Top, "Dock top"),
                 (Dock::Bottom, "Dock bottom"),
             ] {
@@ -391,7 +453,7 @@ fn addresses(body: &str) -> Vec<u64> {
     found
 }
 
-pub(super) fn render(ui: &mut Ui, body: &str, jump: &mut Option<u64>) {
+pub(crate) fn render(ui: &mut Ui, body: &str, jump: &mut Option<u64>) {
     // Only a small, inert Markdown subset. No HTML, image loads or live URLs.
     let mut code = false;
     for line in body.lines().take(500) {

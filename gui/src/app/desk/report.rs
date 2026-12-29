@@ -59,7 +59,7 @@ impl Desk {
         if !self.chinese_report {
             ui.checkbox(&mut self.verified_only, tr("Verified findings only"));
         }
-        let p = &self.data.projects[self.data.selected];
+        let p = &mut self.data.projects[self.data.selected];
         let s = if self.chinese_report {
             dashboard::chinese(p)
         } else if self.verified_only {
@@ -75,6 +75,30 @@ impl Desk {
         } else {
             summary(p)
         };
+        ui.collapsing(tr("Report template"), |ui| {
+            ui.label("{{project}}   {{verified}}   {{content}}");
+            ui.add(
+                egui::TextEdit::multiline(&mut p.report_layout)
+                    .desired_width(f32::INFINITY)
+                    .desired_rows(4)
+                    .char_limit(2000),
+            );
+            if ui.small_button(tr("Insert outline")).clicked() {
+                p.report_layout = "# {{project}}\n\n## {{verified}}\n\n{{content}}".into();
+            }
+        });
+        let custom = p.report_layout.contains("{{content}}");
+        let s = if custom {
+            let count = p.notes.iter().filter(|n| n.color == 1).count();
+            let (a, b) = p.report_layout.split_once("{{content}}").unwrap();
+            let sub = |s: &str| {
+                s.replace("{{verified}}", &format!("{}  {count}", tr("Verified")))
+                    .replace("{{project}}", &p.name)
+            };
+            format!("{}{}{}", sub(a), s, sub(b))
+        } else {
+            s
+        };
         ui.label(text::caption(tr(
             "Preview includes file names and current notes. Check the text before sharing.",
         )));
@@ -88,6 +112,7 @@ impl Desk {
                 {
                     let saved = (|| -> std::io::Result<()> {
                         let data = match ext {
+                            "md" if custom => s.as_bytes().to_vec(),
                             "md" => markdown(&s).into_bytes(),
                             "html" => html(&s).into_bytes(),
                             _ => pdf::encode(&s)?,
@@ -114,7 +139,8 @@ impl Desk {
             }
         });
         widgets::rule(ui);
-        ui.add(egui::Label::new(s).wrap().selectable(true));
+        ui.label(text::header(tr("Markdown preview")));
+        crate::tab::markdown_preview(ui, &s, &mut None);
     }
 }
 

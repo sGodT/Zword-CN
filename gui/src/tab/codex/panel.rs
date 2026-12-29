@@ -18,7 +18,7 @@ impl Tab {
             state.visible = !state.visible;
             state.focus = state.visible;
             if !state.visible {
-                state.stop();
+                state.hide();
             }
             ui.ctx().request_repaint();
         }
@@ -38,6 +38,11 @@ impl Tab {
         }
         if let Some(id) = self.binary_id().map(str::to_owned) {
             self.codex.bind(&id, store, save_chat);
+            if !self.codex.load_archive() {
+                ui.spinner();
+                ui.ctx().request_repaint_after(Duration::from_millis(60));
+                return;
+            }
         }
         let mut current = self.codex_source();
         if let Some(i) = self.codex.page
@@ -52,7 +57,7 @@ impl Tab {
         let uid = self.uid;
         let mut insert = None;
         let max = (ui.available_width() * 0.48).clamp(300.0, 660.0);
-        let dock = if ui.available_width() < 690. {
+        let dock = if ui.available_width() < 690. && tools.dock != studio::Dock::Detached {
             studio::Dock::Floating
         } else {
             tools.dock
@@ -85,7 +90,21 @@ impl Tab {
                 }
             });
         };
-        let rect = if dock == studio::Dock::Floating {
+        let mut redock = false;
+        let rect = if dock == studio::Dock::Detached && !ui.ctx().embed_viewports() {
+            ui.ctx().show_viewport_immediate(
+                egui::ViewportId::from_hash_of(("cn.ai", uid)),
+                egui::ViewportBuilder::default()
+                    .with_title(tr("Code assistant"))
+                    .with_inner_size([460., 780.])
+                    .with_min_inner_size([320., 360.]),
+                |ui, _| {
+                    redock = ui.input(|i| i.viewport().close_requested());
+                    egui::CentralPanel::default().show(ui, &mut content);
+                },
+            );
+            None
+        } else if matches!(dock, studio::Dock::Floating | studio::Dock::Detached) {
             egui::Window::new(tr("Code assistant"))
                 .id(egui::Id::unique("cn.float.assistant"))
                 .collapsible(false)
@@ -130,6 +149,9 @@ impl Tab {
                 )
             }
         };
+        if redock {
+            tools.dock = studio::Dock::Right;
+        }
         self.codex.rect = rect;
         if self.codex.visible {
             self.workflow_window(ui.ctx(), source, &mut insert);
@@ -236,7 +258,7 @@ impl Chat {
                     .clicked()
                 {
                     self.visible = false;
-                    self.stop();
+                    self.hide();
                     ui.ctx().request_repaint();
                 }
                 if ui
@@ -296,6 +318,13 @@ impl Chat {
             ui.toggle_value(&mut self.studio.browsing, tr("Chat tools"));
         });
         if self.studio.browsing {
+            if let Some((secs, a, b)) = self.stats {
+                let cost = (a as f32 * tools.rates[0] + b as f32 * tools.rates[1]) / 1e6;
+                ui.label(text::caption(format!(
+                    "{secs:.1}s   ~{a} + {b} tokens · {} {cost:.5}",
+                    tr("Estimated cost")
+                )));
+            }
             self.filters(ui, source);
             self.legacy_button(ui);
         }
@@ -319,6 +348,24 @@ impl Chat {
             if !ready {
                 ui.label(tr("Select two distinct models."));
             }
+        }
+        if !tools.private
+            && self.context.is_empty()
+            && !tools.brief.is_empty()
+            && let Some(s) = source
+            && ui.small_button(tr("Preview project context")).clicked()
+        {
+            let cites = tools
+                .index
+                .as_ref()
+                .map(|i| i.retrieve(&self.question, &s.code))
+                .unwrap_or_default();
+            self.context = format!("{}\n{}", tools.brief, cites)
+                .chars()
+                .take(4000)
+                .collect();
+            self.auto = false;
+            self.due = None;
         }
         if !tools.private
             && let (Some(index), Some(s)) = (&tools.index, source)
@@ -389,6 +436,17 @@ impl Chat {
                 .truncate(),
             );
         }
+        if tools.budget > 0
+            && let Some(s) = source
+        {
+            let est = flow::estimate(&s.code)
+                + flow::estimate(&self.question)
+                + flow::estimate(&self.context);
+            ui.add(
+                egui::ProgressBar::new((est as f32 / tools.budget as f32).min(1.))
+                    .text(format!("~{est} / {} tokens", tools.budget)),
+            );
+        }
         let can_send = ready
             && source.is_some_and(|s| !s.clipped && !s.code.trim().is_empty())
             && !self.busy();
@@ -440,9 +498,10 @@ impl Chat {
                 }
             });
         ui.horizontal_wrapped(|ui|{
-            for (mode,label) in [(if self.studio.whole && self.page.is_none(){Mode::Summary}else{Mode::Explain},if self.studio.whole && self.page.is_none(){tr("Summarize function")}else{tr("Explain selection")}),(Mode::Comment,tr("Generate comment")),(Mode::Rename,tr("Suggest name"))] {
+            for (mode,label) in [(if self.studio.whole && self.page.is_none(){Mode::Summary}else{Mode::Explain},if self.studio.whole && self.page.is_none(){tr("Summarize function")}else{tr("Explain selection")}),(Mode::Comment,tr("Generate comment")),(Mode::Rename,tr("Suggest name")),(Mode::Evidence,tr("Evidence review")),(Mode::Report,tr("Draft report"))] {
                 if ui.add_enabled(can_send,Button::new(text::ui(label))).clicked() && let Some(s)=source {
-                    self.submit(ui.ctx(),s,mode,label);
+                    let q=if mode==Mode::Evidence&&!self.question.trim().is_empty(){self.question.clone()}else{label.to_string()};
+                    self.submit(ui.ctx(),s,mode,&q);
                 }
             }
             if self.page.is_none() && self.context.is_empty() && !self.review && !self.studio.whole && self.studio.provider==Provider::Codex && ui.checkbox(&mut self.auto,text::ui(tr("Auto-explain"))).on_hover_text(tr("After one second on a selection, send it to Codex. Closing the panel stops this.")).changed(){
@@ -519,6 +578,7 @@ impl Chat {
                 if self.busy() {
                     if ui.button(tr("Stop")).clicked() {
                         self.stop();
+                        self.save_queue();
                     }
                 } else {
                     let enabled = can_send && !self.question.trim().is_empty();

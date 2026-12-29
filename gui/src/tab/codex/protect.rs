@@ -57,7 +57,7 @@ fn transform(input: &[u8], seal: bool) -> Result<Vec<u8>, ()> {
     }
 }
 
-pub(super) fn seal(data: &[u8]) -> Result<Vec<u8>, ()> {
+pub(crate) fn seal(data: &[u8]) -> Result<Vec<u8>, ()> {
     #[cfg(windows)]
     {
         let mut bytes = MAGIC.to_vec();
@@ -70,7 +70,7 @@ pub(super) fn seal(data: &[u8]) -> Result<Vec<u8>, ()> {
     }
 }
 
-pub(super) fn open(data: &[u8]) -> Result<Vec<u8>, ()> {
+pub(crate) fn open(data: &[u8]) -> Result<Vec<u8>, ()> {
     #[cfg(windows)]
     if let Some(ciphertext) = data.strip_prefix(MAGIC) {
         return transform(ciphertext, false);

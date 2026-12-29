@@ -30,7 +30,9 @@ use crate::views::inspection::DetailPanel;
 mod annotate;
 mod changes;
 mod codex;
-pub(crate) use codex::{AssistantDock, Index as KnowledgeIndex, Toolkit};
+pub(crate) use codex::{
+    AssistantDock, Index as KnowledgeIndex, LocalModel, Toolkit, markdown_preview, protect,
+};
 mod decompile;
 #[cfg(test)]
 mod document_retry;
@@ -670,6 +672,7 @@ impl Tab {
         (self.details.annotation.open && self.details.annotation.dirty())
             || self.annotate.dirty_types()
             || self.bookmarks.dirty()
+            || self.has_chat_draft()
     }
 
     /// A bookmark draft lives in the inspector, which may have been

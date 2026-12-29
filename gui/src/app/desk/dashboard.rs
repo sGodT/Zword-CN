@@ -77,6 +77,9 @@ impl Desk {
             )));
         }
         ui.horizontal_wrapped(|ui| {
+            if ui.button(tr("Knowledge graph")).clicked() {
+                next = Some(9);
+            }
             if ui.button(tr("Chinese reading report")).clicked() {
                 self.chinese_report = true;
                 self.verified_only = true;

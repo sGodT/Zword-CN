@@ -8,7 +8,9 @@ mod controls;
 mod dashboard;
 mod memory;
 mod report;
+mod surface;
 mod updates;
+mod vault;
 mod workspace;
 
 const KEY: &str = "zword-cn.projects.v1";
@@ -20,6 +22,16 @@ struct Library {
 
 #[derive(Default, Clone, Serialize, Deserialize)]
 struct Project {
+    #[serde(default)]
+    uuid: String,
+    #[serde(default)]
+    legacy_slot: Option<usize>,
+    #[serde(default)]
+    archived: bool,
+    #[serde(default)]
+    report_layout: String,
+    #[serde(default)]
+    model: crate::tab::LocalModel,
     name: String,
     files: Vec<PathBuf>,
     notes: Vec<Note>,
@@ -81,6 +93,12 @@ impl Library {
                 ..Default::default()
             });
         }
+        for (i, p) in self.projects.iter_mut().enumerate() {
+            if p.uuid.is_empty() {
+                p.uuid = vault::identity();
+                p.legacy_slot = Some(i);
+            }
+        }
         self.selected = self.selected.min(self.projects.len() - 1);
     }
     fn add(&mut self, name: &str) -> bool {
@@ -96,6 +114,7 @@ impl Library {
         self.selected = self.projects.len();
         self.projects.push(Project {
             name: name.into(),
+            uuid: vault::identity(),
             ..Default::default()
         });
         true
@@ -105,7 +124,10 @@ impl Library {
 #[derive(Default)]
 pub(super) struct Desk {
     pub(super) visible: bool,
+    pins: surface::Pins,
     data: Library,
+    locked: bool,
+    show_archived: bool,
     pub(super) tools: crate::tab::Toolkit,
     comparison: compare::Comparison,
     updates: updates::Check,
@@ -128,14 +150,14 @@ pub(super) struct Desk {
 impl Desk {
     pub(super) fn restore(&mut self, storage: &dyn eframe::Storage) {
         self.workspace = eframe::get_value(storage, "cn.layout.v3").unwrap_or_default();
-        self.data = eframe::get_value(storage, KEY).unwrap_or_default();
+        self.load_projects(storage);
         self.tools = eframe::get_value(storage, "cn.tools.v2").unwrap_or_default();
         self.data.repair();
     }
     pub(super) fn save(&self, storage: &mut dyn eframe::Storage) {
         eframe::set_value(storage, "cn.layout.v3", &self.workspace);
         eframe::set_value(storage, "cn.tools.v2", &self.tools);
-        eframe::set_value(storage, KEY, &self.data)
+        self.save_projects(storage)
     }
     pub(super) fn open(&mut self, page: usize) {
         self.visible = true;
@@ -181,6 +203,7 @@ impl Desk {
         self.comparison = Default::default();
     }
     fn switch(&mut self) {
+        self.pins = Default::default();
         self.tools.attachment.clear();
         self.query.clear();
         self.removed = None;
@@ -252,6 +275,9 @@ impl ZwordApp {
             }
             self.desk.updates.tick(ui.ctx());
         }
+        if self.desk.locked {
+            ui.label(tr("Project storage locked. Changes cannot be saved."));
+        }
         if self.tabs.is_empty() {
             return;
         }
@@ -264,15 +290,36 @@ impl ZwordApp {
         }
         d.refresh_search(ui.ctx());
         let project = &d.data.projects[d.data.selected];
-        // Project slots are append-only. Names can change; slot IDs do not.
-        d.tools.project = d.data.selected.to_string();
+        d.tools.project.clone_from(&project.uuid);
+        d.tools.legacy_slot = project.legacy_slot;
         d.tools.private = self.settings.private_session;
+        d.tools.brief.clear();
+        if !d.tools.private
+            && let Some(t) = self.tabs.get(self.active)
+            && t.assistant_state().0
+            && let Some((addr, label)) = t.project_location()
+        {
+            let refs = project
+                .notes
+                .iter()
+                .filter(|n| {
+                    n.color == 1 && Some(n.binary.as_str()) == t.binary_id() && n.address == addr
+                })
+                .take(3)
+                .map(|n| n.body.as_str())
+                .collect::<Vec<_>>()
+                .join("\n");
+            d.tools.brief = format!("[{addr:#x} {label}] {}\n{}", refs, project.context())
+                .chars()
+                .take(2300)
+                .collect();
+        }
         if self.settings.private_session {
             d.tools.attachment.clear();
         }
         for tab in &mut self.tabs {
             tab.sync_policy(&d.tools);
-            tab.collect_assistant();
+            tab.collect_assistant(ui.ctx());
         }
         let title = project.name.clone();
         let count = project.notes.len();
@@ -432,6 +479,7 @@ impl ZwordApp {
                                 "Project memory",
                                 "Workspace layout",
                                 "Dashboard",
+                                "Knowledge graph",
                             ]
                             .into_iter()
                             .enumerate()
@@ -452,6 +500,9 @@ impl ZwordApp {
                             let old = d.data.selected;
                             ui.horizontal_wrapped(|ui| {
                                 for (idx, project) in d.data.projects.iter().enumerate() {
+                                    if project.archived && !d.show_archived && idx != old {
+                                        continue;
+                                    }
                                     ui.selectable_value(&mut d.data.selected, idx, &project.name);
                                 }
                             });
@@ -467,6 +518,7 @@ impl ZwordApp {
                             5 => d.tools.manage(ui),
                             6 => d.memory(ui),
                             7 => d.layout_controls(ui, &mut action),
+                            9 => d.graph(ui, &mut action),
                             8 => d.dashboard(ui, &self.tabs, &mut action),
                             _ => d.report(ui),
                         }

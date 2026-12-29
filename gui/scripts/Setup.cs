@@ -11,13 +11,13 @@ using System.Security.Cryptography;
 using System.Text;
 [assembly: AssemblyTitle("Zword-CN Setup")]
 [assembly: AssemblyProduct("Zword-CN")]
-[assembly: AssemblyVersion("4.0.0.0")]
-[assembly: AssemblyFileVersion("4.0.0.0")]
+[assembly: AssemblyVersion("5.0.0.0")]
+[assembly: AssemblyFileVersion("5.0.0.0")]
 
 static class Setup
 {
-    const string Product = "Zword-CN 4.0.0";
-    const string Bundle = "Zword-CN-v4.0.0-windows-x64";
+    const string Product = "Zword-CN 5.0.0";
+    const string Bundle = "Zword-CN-v5.0.0-windows-x64";
 
     static string Hex(string path)
     {
@@ -29,7 +29,7 @@ static class Setup
     static void Verify(string root)
     {
         var gui = Path.Combine(root,"zword-gui.exe");
-        if (FileVersionInfo.GetVersionInfo(gui).ProductVersion != "4.0.0" ||
+        if (FileVersionInfo.GetVersionInfo(gui).ProductVersion != "5.0.0" ||
             !File.ReadAllText(Path.Combine(root,"THIRD-PARTY-NOTICES.txt")).Contains(Hex(gui)) ||
             Hex(Path.Combine(root,"zword.exe")) != "0c302f04abba7929da90f4e63d8788fde19b3dcdc54ef9615d955aa617f3364f" ||
             Hex(Path.Combine(root,"zword-mcp.exe")) != "0eaaa0a3379e5baab9a78d62dfb33781d5d794d1f7c62c4cba4f1160b8d8936b")

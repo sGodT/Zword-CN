@@ -8,7 +8,9 @@ pub(super) struct Pages {
     pub wanted: usize,
     pub text: String,
     pub address: Option<u64>,
-    used: usize,
+    pub used: usize,
+    pub collect: bool,
+    pub parts: Vec<(String, Option<u64>)>,
     pub more: bool,
 }
 impl Pages {
@@ -19,6 +21,12 @@ impl Pages {
                 self.index += 1;
                 self.used = 0;
                 continue;
+            }
+            if self.collect && self.index < 24 {
+                self.parts.resize_with(self.index + 1, Default::default);
+                let p = &mut self.parts[self.index];
+                p.0.push_str(&s[..n]);
+                p.1 = p.1.or(addr);
             }
             if self.index == self.wanted {
                 self.text.push_str(&s[..n]);

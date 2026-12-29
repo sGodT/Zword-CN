@@ -56,6 +56,8 @@ fn unseal(data: &[u8]) -> Result<Vec<u8>, ()> {
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 struct Index {
     key: String,
+    #[serde(default)]
+    resume: Option<flow::Flow>,
     blobs: Vec<String>,
     draft: String,
 }
@@ -67,7 +69,7 @@ struct Disk {
 }
 impl Disk {
     fn open(root: PathBuf, key: String, binary: &str) -> Result<(Self, Vec<Row>), ()> {
-        let old = read(&root.join("index"), 131072)?;
+        let old = read(&root.join("index"), 4194304)?;
         let index: Index = if let Some(data) = &old {
             serde_json::from_slice(&unseal(data)?).map_err(|_| ())?
         } else {
@@ -119,7 +121,7 @@ impl Disk {
             .open(root.join("lock"))
             .map_err(|_| ())?;
         lock.try_lock().map_err(|_| ())?;
-        if read(&path, 131072)?.as_deref().map(hash) != self.revision {
+        if read(&path, 4194304)?.as_deref().map(hash) != self.revision {
             return Err(());
         }
         let mut garbage = vec![];
@@ -155,6 +157,9 @@ impl Disk {
             self.index.draft = s;
         }
         let bytes = protect::seal(&serde_json::to_vec(&self.index).map_err(|_| ())?)?;
+        if bytes.len() > 4194304 {
+            return Err(());
+        }
         atomic(&path, &bytes)?;
         self.revision = Some(hash(&bytes));
         for name in garbage {
@@ -166,6 +171,7 @@ impl Disk {
     }
 }
 enum Change {
+    Queue(Option<Box<flow::Flow>>),
     Rows(Vec<Row>),
     Draft(String),
 }
@@ -181,8 +187,10 @@ impl Drop for Writer {
         }
     }
 }
+type Loaded = Result<(Disk, Vec<Row>, Option<(PathBuf, String)>), ()>;
 #[derive(Default)]
 pub(super) struct Archive {
+    loading: Option<mpsc::Receiver<Loaded>>,
     key: String,
     writer: Option<Writer>,
     legacy: Option<(PathBuf, String)>,
@@ -201,6 +209,7 @@ impl Archive {
                     let mut draft = None;
                     for change in std::iter::once(first).chain(rx.try_iter()) {
                         match change {
+                            Change::Queue(q) => disk.index.resume = q.map(|v| *v),
                             Change::Rows(r) => rows = Some(r),
                             Change::Draft(d) => draft = Some(d),
                         }
@@ -228,6 +237,9 @@ impl Archive {
         {
             self.failed = true;
         }
+    }
+    pub(super) fn queue(&mut self, flow: Option<flow::Flow>) {
+        self.send(Change::Queue(flow.map(Box::new)));
     }
     pub(super) fn save(&mut self, history: &[Exchange]) {
         if self.enabled {
@@ -279,18 +291,68 @@ impl Chat {
         if !enabled {
             return;
         }
+        let (tx, rx) = mpsc::channel();
+        self.archive.loading = Some(rx);
+        let slot = self.legacy_slot;
+        let binary = binary.to_owned();
+        let store = store.to_owned();
+        let _ = thread::Builder::new()
+            .name("cn-history-load".into())
+            .spawn(move || {
+                let binary = binary.as_str();
+                let load: Loaded = (|| {
+                    let base = crate::paths::profile_override()
+                        .map(PathBuf::from)
+                        .or_else(|| eframe::storage_dir(crate::paths::APP_ID))
+                        .ok_or(())?;
+                    let path = base.join("chat-v1").join(format!(
+                        "{}.json",
+                        id(format!("{store}\0{binary}").as_bytes())
+                    ));
+                    let dir = base.join("chat-v4");
+                    let (mut disk, mut rows) = Disk::open(dir.join(&key), key, binary)?;
+                    if disk.revision.is_none()
+                        && let Some(n) = slot
+                    {
+                        let old = scope(&n.to_string(), &store, binary);
+                        let (prior, items) = Disk::open(dir.join(&old), old, binary)?;
+                        if prior.revision.is_some() {
+                            rows = items;
+                            disk.commit(Some(rows.clone()), Some(prior.index.draft))?;
+                        }
+                    }
+                    let legacy = (disk.revision.is_none() && path.is_file())
+                        .then(|| (path, binary.to_owned()));
+                    if disk
+                        .index
+                        .resume
+                        .as_ref()
+                        .is_some_and(|q| !q.matches(binary))
+                    {
+                        return Err(());
+                    }
+                    Ok((disk, rows, legacy))
+                })();
+                let _ = tx.send(load);
+            });
+    }
+    pub(super) fn load_archive(&mut self) -> bool {
+        let Some(rx) = &self.archive.loading else {
+            return true;
+        };
+        let res = match rx.try_recv() {
+            Ok(v) => v,
+            Err(mpsc::TryRecvError::Empty) => return false,
+            Err(_) => Err(()),
+        };
+        self.archive.loading = None;
         let load = (|| {
-            let base = crate::paths::profile_override()
-                .map(PathBuf::from)
-                .or_else(|| eframe::storage_dir(crate::paths::APP_ID))
-                .ok_or(())?;
-            let path = base.join("chat-v1").join(format!(
-                "{}.json",
-                id(format!("{store}\0{binary}").as_bytes())
-            ));
-            let (disk, rows) = Disk::open(base.join("chat-v4").join(&key), key, binary)?;
-            if disk.revision.is_none() && path.is_file() {
-                self.archive.legacy = Some((path, binary.to_string()));
+            let (disk, rows, legacy) = res?;
+            self.archive.legacy = legacy;
+            if let Some(mut q) = disk.index.resume.clone().filter(|q| q.active()) {
+                q.paused = true;
+                q.status = tr("Recovered queue. Review before resuming.").into();
+                self.flow = q;
             }
             self.question.clone_from(&disk.index.draft);
             self.archive.draft.clone_from(&self.question);
@@ -304,6 +366,7 @@ impl Chat {
             self.archive.start(disk)
         })();
         self.archive.failed = load.is_err();
+        true
     }
     pub(super) fn legacy_button(&mut self, ui: &mut egui::Ui) {
         if self.history.is_empty()

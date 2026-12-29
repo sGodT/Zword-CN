@@ -5,16 +5,21 @@ use std::collections::VecDeque;
 
 const MAX_PARTS: usize = 24;
 
-#[derive(Default)]
+#[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
 pub(super) struct Flow {
+    #[serde(skip)]
+    pub paused: bool,
+    #[serde(skip)]
     pub open: bool,
     pub synthesize: bool,
+    #[serde(skip)]
     pub plan: Vec<Source>,
     pub comments: bool,
     todo: VecDeque<Request>,
     total: usize,
     combine: Option<(Request, usize)>,
     notes: Vec<String>,
+    #[serde(skip)]
     pub drafts: Vec<(Source, String, bool)>,
     pub status: String,
 }
@@ -23,10 +28,34 @@ impl Flow {
         !self.todo.is_empty() || self.combine.is_some() || self.total > 0
     }
     pub fn cancel(&mut self) {
+        self.paused = false;
         self.todo.clear();
         self.combine = None;
         self.notes.clear();
         self.total = 0;
+    }
+    pub fn matches(&self, binary: &str) -> bool {
+        self.total <= MAX_PARTS + 1
+            && self.todo.len() <= MAX_PARTS
+            && self.notes.len() <= MAX_PARTS
+            && self
+                .todo
+                .iter()
+                .chain(self.combine.iter().map(|(r, _)| r))
+                .all(|r| r.source.binary == binary && r.source.code.len() <= CODE_LIMIT)
+    }
+    pub fn snapshot(&self) -> Option<Self> {
+        if self.todo.is_empty() {
+            return None;
+        }
+        Some(Self {
+            todo: self.todo.clone(),
+            total: self.total,
+            combine: self.combine.clone(),
+            notes: self.notes.clone(),
+            paused: true,
+            ..Default::default()
+        })
     }
     pub fn compare(&mut self, request: Request) {
         self.combine = Some((
@@ -84,12 +113,25 @@ impl Flow {
             return;
         }
         let Ok(a) = result else {
-            self.cancel();
+            if self
+                .combine
+                .as_ref()
+                .is_some_and(|(n, _)| n.mode == Mode::Cross)
+            {
+                self.cancel();
+            } else {
+                self.todo.push_front(r.clone());
+                self.paused = true;
+            }
             self.status = tr("Batch stopped after an error").into();
             return;
         };
         if let Some((next, count)) = &self.combine {
-            let limit = if next.mode == Mode::Cross { 2000 } else { 450 };
+            let limit = if next.mode == Mode::Cross {
+                3000
+            } else {
+                (12000 / (*count).max(1)).min(3000)
+            };
             self.notes.push(format!(
                 "[{} {} {}] {}",
                 r.provider.label(),
@@ -115,30 +157,39 @@ impl Flow {
     }
 }
 
-fn estimate(text: &str) -> usize {
+pub(super) fn estimate(text: &str) -> usize {
     let latin = text.bytes().filter(u8::is_ascii).count();
     latin.div_ceil(4) + text.chars().count() - latin
 }
 impl Chat {
     pub(super) fn run_next(&mut self, ctx: &egui::Context) {
-        if self.pending.is_some() || self.peer.is_some() {
+        if self.flow.paused || self.pending.is_some() || self.peer.is_some() {
             return;
         }
         if let Some(r) = self.flow.todo.pop_front() {
             if !self.allowed(r.provider) {
-                self.flow.cancel();
+                self.flow.todo.push_front(r);
+                self.flow.paused = true;
                 return;
             }
-            match Task::start(ctx.clone(), prompt(&r, &[]), r.provider, r.model.clone()) {
+            let body = prompt(&r, &[]);
+            let input = estimate(&body);
+            match Task::start(ctx.clone(), body, r.provider, r.model.clone()) {
                 Ok(task) => {
                     self.pending = Some(Pending {
                         request: r,
                         task,
                         start: Instant::now(),
+                        input,
                     })
                 }
                 Err(e) => self.finish(r, Err(e)),
             }
+        }
+    }
+    pub(super) fn save_queue(&mut self) {
+        if self.archive.enabled {
+            self.archive.queue(self.flow.snapshot());
         }
     }
     pub(super) fn workflow_button(&mut self, ui: &mut egui::Ui) {
@@ -151,6 +202,17 @@ impl Chat {
             self.due = None;
         }
         if self.flow.active() {
+            if ui
+                .small_button(tr(if self.flow.paused {
+                    "Resume / retry"
+                } else {
+                    "Pause queue"
+                }))
+                .clicked()
+            {
+                self.flow.paused = !self.flow.paused;
+                self.flow.status.clear();
+            }
             ui.label(format!(
                 "{} · {} / {}",
                 tr("Requests"),
@@ -164,21 +226,32 @@ impl Chat {
 }
 impl Tab {
     fn prepare_parts(&self) -> Vec<Source> {
-        let Some(first) = self.read_source_at(self.codex.studio.whole, Some(0)) else {
+        let mut pages = reading::Pages {
+            collect: true,
+            ..Default::default()
+        };
+        let Some(first) = self.scan_source(self.codex.studio.whole, Some(0), &mut pages) else {
             return vec![];
         };
         if first.last_page >= MAX_PARTS {
             return vec![];
         }
-        let mut parts = vec![];
-        for i in 0..=first.last_page {
-            if let Some(s) = self.read_source_at(self.codex.studio.whole, Some(i))
-                && !s.code.trim().is_empty()
-            {
-                parts.push(s);
-            }
-        }
-        parts
+        let title = first
+            .location
+            .rsplit_once("  [")
+            .map_or(first.location.as_str(), |v| v.0);
+        pages
+            .parts
+            .into_iter()
+            .enumerate()
+            .filter(|(_, p)| !p.0.trim().is_empty())
+            .map(|(i, (code, target))| Source {
+                code,
+                target,
+                location: format!("{}  [{}/{}]", title, i + 1, first.last_page + 1),
+                ..first.clone()
+            })
+            .collect()
     }
     fn prepare_lines(&self) -> Vec<Source> {
         let Some(mut base) = self.codex_source() else {
@@ -329,12 +402,14 @@ impl Tab {
                                     std::mem::take(&mut c.context),
                                 );
                                 c.flow.plan.clear();
+                                c.save_queue();
                                 ctx.request_repaint();
                             }
                         }
                     }
                     if c.busy() && ui.button(tr("Stop")).clicked() {
                         c.stop();
+                        c.save_queue();
                     }
                     if !c.flow.status.is_empty() {
                         ui.label(&c.flow.status);
@@ -420,6 +495,22 @@ mod tests {
             clipped: false,
             last_page: 1,
         }
+    }
+    #[test]
+    fn failed_part_is_retained_without_skipping_or_duplicating() {
+        let mut f = Flow {
+            plan: vec![part(1), part(2)],
+            ..Default::default()
+        };
+        f.start(Provider::Codex, String::new(), String::new());
+        let r = f.todo.pop_front().unwrap();
+        f.complete(&r, &Err(Failure::Timeout));
+        let q = f.snapshot().unwrap();
+        assert!(f.paused && q.matches("sample") && !q.matches("other"));
+        assert_eq!(q.todo[0].source.location, "1");
+        assert_eq!(q.todo.len(), 2);
+        f.cancel();
+        assert!(f.snapshot().is_none());
     }
     #[test]
     fn batch_collects_before_synthesis_and_aborts_cleanly() {

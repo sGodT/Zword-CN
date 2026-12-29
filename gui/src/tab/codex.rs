@@ -4,9 +4,10 @@ mod client;
 mod flow;
 mod history;
 mod library;
-pub(crate) use library::Index;
+pub(crate) use library::{Index, Model as LocalModel};
 mod panel;
-mod protect;
+pub(crate) mod protect;
+pub(crate) use studio::render as markdown_preview;
 mod reading;
 mod studio;
 pub(crate) use studio::{Dock as AssistantDock, Toolkit};
@@ -59,6 +60,14 @@ impl Tab {
         self.read_source_at(whole, self.codex.page)
     }
     fn read_source_at(&self, whole: bool, page: Option<usize>) -> Option<Source> {
+        self.scan_source(whole, page, &mut Default::default())
+    }
+    fn scan_source(
+        &self,
+        whole: bool,
+        page: Option<usize>,
+        pages: &mut reading::Pages,
+    ) -> Option<Source> {
         if self.pinned_has_keys() {
             return None;
         }
@@ -88,7 +97,7 @@ impl Tab {
                 _ => CodePane::Pseudocode,
             },
         };
-        let mut pages = reading::Pages::default();
+
         pages.wanted = page.unwrap_or_default();
         let (location, target, explicit) = match pane {
             CodePane::Pseudocode => {
@@ -157,7 +166,7 @@ impl Tab {
                 (label, explicit.then_some(first), explicit)
             }
         };
-        let code = pages.text;
+        let code = std::mem::take(&mut pages.text);
         let clipped = pages.more && page.is_none();
         let (location, target, explicit) = if let Some(i) = page {
             (
@@ -218,6 +227,8 @@ enum Mode {
     Summary,
     Combine,
     Cross,
+    Evidence,
+    Report,
     Rename,
 }
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
@@ -242,6 +253,7 @@ struct Pending {
     request: Request,
     task: Task,
     start: Instant,
+    input: usize,
 }
 
 fn prompt(request: &Request, history: &[Exchange]) -> String {
@@ -258,6 +270,12 @@ fn prompt(request: &Request, history: &[Exchange]) -> String {
         "question":request.question,
     });
     let task = match request.mode {
+        Mode::Evidence => {
+            "按可观察事实、推断、冲突证据、尚待验证四节组织中文回答。每条附所给地址、行号或文档出处，缺少证据时明确指出。回答用户问题。"
+        }
+        Mode::Report => {
+            "只根据已给出的选区与资料生成中文 Markdown 阅读报告，包含摘要、可核实事实、推断、冲突、待核实问题与来源。引用提供的地址和行号。"
+        }
         Mode::Ask => {
             "用简体中文直接回答用户关于选中代码的问题。结合当前选区的对话，解释依据，必要时举一个小例子。控制在 400 字以内。"
         }
@@ -299,6 +317,7 @@ pub(super) struct Chat {
     history: Vec<Exchange>,
     pending: Option<Pending>,
     peer: Option<Pending>,
+    stats: Option<(f32, usize, usize)>,
     review: bool,
     reviewer: Provider,
     second_model: String,
@@ -309,6 +328,7 @@ pub(super) struct Chat {
     older: usize,
     context: String,
     project: String,
+    legacy_slot: Option<usize>,
     auto: bool,
     observed: Option<Source>,
     due: Option<Instant>,
@@ -323,6 +343,13 @@ impl Chat {
 
     fn busy(&self) -> bool {
         self.pending.is_some() || self.peer.is_some() || self.flow.active()
+    }
+    fn hide(&mut self) {
+        self.auto = false;
+        self.due = None;
+        if !self.flow.active() {
+            self.stop();
+        }
     }
     fn stop(&mut self) {
         self.flow.cancel();
@@ -341,6 +368,7 @@ impl Chat {
     fn clear(&mut self) {
         self.stop();
         self.flow = Default::default();
+        self.save_queue();
         self.history.retain(|e| e.request.favorite);
         self.archive.save(&self.history);
         self.confirm_clear = false;
@@ -364,6 +392,7 @@ impl Chat {
             question: question.trim().to_owned(),
         };
         let payload = prompt(&request, if self.review { &[] } else { &self.history });
+        let input = flow::estimate(&payload);
         if self.review {
             if self.flow.synthesize {
                 self.flow.compare(request.clone());
@@ -384,6 +413,7 @@ impl Chat {
                         request: second,
                         task,
                         start: Instant::now(),
+                        input,
                     })
                 }
                 Err(e) => self.finish(second, Err(e)),
@@ -400,6 +430,7 @@ impl Chat {
                     request,
                     task,
                     start: Instant::now(),
+                    input,
                 })
             }
             Err(e) => self.finish(request, Err(e)),
@@ -422,7 +453,11 @@ impl Chat {
             }
             body
         });
+        let queued = self.flow.active();
         self.flow.complete(&request, &answer);
+        if queued {
+            self.save_queue();
+        }
         self.history.push(Exchange { request, answer });
         self.trim_regular();
         self.archive.save(&self.history);
@@ -456,15 +491,24 @@ impl Chat {
         }
     }
 
+    fn measure(&mut self, p: &Pending, answer: &Result<String, Failure>) {
+        self.stats = Some((
+            p.start.elapsed().as_secs_f32(),
+            p.input,
+            answer.as_deref().map(flow::estimate).unwrap_or_default(),
+        ));
+    }
     fn receive(&mut self) {
         if let Some(answer) = self.pending.as_ref().and_then(|p| p.task.poll())
             && let Some(pending) = self.pending.take()
         {
+            self.measure(&pending, &answer);
             self.finish(pending.request, answer);
         }
         if let Some(answer) = self.peer.as_ref().and_then(|p| p.task.poll())
             && let Some(p) = self.peer.take()
         {
+            self.measure(&p, &answer);
             self.finish(p.request, answer);
         }
         if let Some(answer) = self.diagnostic.as_ref().and_then(Task::poll) {
@@ -513,14 +557,35 @@ impl Tab {
     pub(crate) fn toggle_assistant(&mut self) {
         self.codex.visible = !self.codex.visible;
         if !self.codex.visible {
-            self.codex.stop();
+            self.codex.hide();
         }
     }
     pub(crate) fn cancel_model(&mut self) {
         self.codex.stop();
+        self.codex.save_queue();
     }
-    pub(crate) fn collect_assistant(&mut self) {
+    pub(crate) fn has_chat_draft(&self) -> bool {
+        self.codex.busy()
+            || (!self.codex.question.trim().is_empty()
+                && (!self.codex.archive.enabled || self.codex.archive.failed))
+    }
+    pub(crate) fn queue_paused(&self) -> Option<bool> {
+        self.codex.flow.active().then_some(self.codex.flow.paused)
+    }
+    pub(crate) fn pause_queue(&mut self) {
+        self.codex.flow.paused = !self.codex.flow.paused;
+        self.codex.flow.status.clear();
+    }
+    pub(crate) fn collect_assistant(&mut self, ctx: &egui::Context) {
+        if self.codex.flow.active()
+            && !self
+                .binary_id()
+                .is_some_and(|id| self.codex.flow.matches(id))
+        {
+            self.codex.stop();
+        }
         self.codex.receive();
+        self.codex.run_next(ctx);
     }
     pub(crate) fn sync_policy(&mut self, tools: &Toolkit) {
         let c = &mut self.codex;
@@ -540,6 +605,7 @@ impl Tab {
                 c.older = 0;
             }
             c.project.clone_from(&tools.project);
+            c.legacy_slot = tools.legacy_slot;
             c.context.clear();
             c.connection.clear();
             c.review = false;

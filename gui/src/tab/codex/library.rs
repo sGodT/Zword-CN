@@ -2,7 +2,10 @@
 //! Local retrieval with short, overlapping search terms and line-level citations.
 use std::collections::{HashMap, HashSet};
 
+mod vectors;
+pub(crate) use vectors::Model;
 struct Chunk {
+    key: [u8; 32],
     doc: usize,
     first: usize,
     lines: String,
@@ -10,6 +13,9 @@ struct Chunk {
 }
 #[derive(Default)]
 pub(crate) struct Index {
+    model: Model,
+    cache: vectors::Map,
+    reused: usize,
     names: Vec<String>,
     chunks: Vec<Chunk>,
     postings: HashMap<u16, Vec<u32>>,
@@ -19,8 +25,12 @@ fn gram(s: &[u8]) -> u16 {
         .fold(17u16, |h, b| h.wrapping_mul(257).wrapping_add(*b as u16))
 }
 impl Index {
+    #[cfg(test)]
     pub(crate) fn build(docs: Vec<(String, String)>) -> Self {
-        let mut index = Self::default();
+        Self::refresh(docs, Model::default(), None)
+    }
+    fn populate(&mut self, docs: Vec<(String, String)>) {
+        let index = self;
         for (doc, (name, body)) in docs.into_iter().enumerate() {
             index.names.push(name);
             let mut buf = String::new();
@@ -37,7 +47,6 @@ impl Index {
                 index.add(doc, first, buf);
             }
         }
-        index
     }
     fn add(&mut self, doc: usize, first: usize, lines: String) {
         let folded = lines.to_lowercase();
@@ -48,7 +57,9 @@ impl Index {
                 set.push(pos);
             }
         }
+        let key = self.embed(&folded);
         self.chunks.push(Chunk {
+            key,
             doc,
             first,
             lines,
@@ -111,9 +122,18 @@ impl Index {
                 }
             }
         }
+        if !self.model.name.is_empty() && !q.is_empty() {
+            for (i, _) in self.nearest(&q) {
+                let c = &self.chunks[i];
+                let line = self.cite(c, 0, c.lines.lines().next().unwrap_or_default(), "");
+                if hits[c.doc].len() < limit && !hits[c.doc].contains(&line) {
+                    hits[c.doc].push(line);
+                }
+            }
+        }
         hits
     }
-    pub(super) fn retrieve(&self, question: &str, code: &str) -> String {
+    pub(crate) fn retrieve(&self, question: &str, code: &str) -> String {
         let mut scores = HashMap::<usize, usize>::new();
         let mut terms = Vec::new();
         let mut seen = HashSet::new();
@@ -143,6 +163,13 @@ impl Index {
                 }
             }
         }
+        for (i, score) in self.nearest(if question.trim().is_empty() {
+            code
+        } else {
+            question
+        }) {
+            *scores.entry(i).or_default() += score;
+        }
         let mut ranked: Vec<_> = scores.into_iter().collect();
         ranked.sort_by_key(|(i, s)| (std::cmp::Reverse(*s), *i));
         let mut result = vec![];
@@ -165,7 +192,9 @@ impl Index {
                     best = (score, n, line, hit);
                 }
             }
-            if best.0 > 0 {
+            if best.0 == 0 {
+                result.push(self.cite(c, 0, c.lines.lines().next().unwrap_or_default(), ""));
+            } else {
                 result.push(self.cite(c, best.1, best.2, best.3));
             }
         }

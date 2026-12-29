@@ -37,6 +37,9 @@ const ACTIONS: [&str; 5] = [
 pub(super) struct Workspace {
     rail: bool,
     nav_float: bool,
+    merged: bool,
+    show_jobs: bool,
+    compact: bool,
     pub(super) automatic: bool,
     rails: [u8; 2],
     pub(super) enabled: [bool; 10],
@@ -52,6 +55,9 @@ impl Default for Workspace {
         Self {
             rail: true,
             nav_float: false,
+            merged: false,
+            show_jobs: false,
+            compact: false,
             automatic: false,
             rails: [0, 1],
             task_side: 0,
@@ -169,6 +175,18 @@ impl Desk {
             ui.checkbox(&mut w.floating, tr("Float tasks"));
         });
         ui.checkbox(&mut w.nav_float, tr("Float navigation"));
+        ui.checkbox(&mut w.merged, tr("Group navigation and tasks"));
+        ui.checkbox(&mut w.compact, tr("Compact activity bar"));
+        ui.horizontal_wrapped(|ui| {
+            let mut scale = ui.ctx().zoom_factor();
+            ui.label(tr("Interface scale"));
+            if ui
+                .add(egui::Slider::new(&mut scale, 0.75..=2.).step_by(0.05))
+                .changed()
+            {
+                ui.ctx().set_zoom_factor(scale);
+            }
+        });
         for (i, title) in ["Functions", "Inspector"].into_iter().enumerate() {
             ui.horizontal_wrapped(|ui| {
                 ui.label(tr(title));
@@ -318,6 +336,7 @@ impl ZwordApp {
         };
         let state = tab.assistant_state();
         let w = self.desk.workspace.clone();
+        let mut pause = None;
         let mut cancel = None;
         let mut clear = false;
         let mut cmd = None;
@@ -325,7 +344,46 @@ impl ZwordApp {
         let mut toggle = false;
         let mut select = None;
         let project = &self.desk.data.projects[self.desk.data.selected];
-        if w.tasks {
+        if w.compact || (w.merged && w.tasks) {
+            Panel::left("cn.activity")
+                .resizable(false)
+                .exact_size(46.)
+                .show(ui, |ui| {
+                    ui.add_space(8.);
+                    for (label, hint, id) in [
+                        ("01", "Projects", 0),
+                        ("02", "Notes", 1),
+                        ("03", "Project memory", 6),
+                        ("04", "Knowledge graph", 9),
+                        ("05", "Workspace layout", 7),
+                    ] {
+                        if ui
+                            .add_sized(
+                                [36., 32.],
+                                egui::Button::new(text::code_meta(label).color(DARK.observed)),
+                            )
+                            .on_hover_text(tr(hint))
+                            .clicked()
+                        {
+                            page = Some(id);
+                        }
+                    }
+                    widgets::rule(ui);
+                    if ui.selectable_label(state.0, "AI").clicked() {
+                        toggle = true;
+                    }
+                    if w.merged
+                        && ui
+                            .selectable_label(w.show_jobs, "Q")
+                            .on_hover_text(tr("Task center"))
+                            .clicked()
+                    {
+                        self.desk.workspace.show_jobs = !w.show_jobs;
+                        self.desk.workspace.tasks = true;
+                    }
+                });
+        }
+        if w.tasks && (!w.merged || w.show_jobs) {
             let mut tasks = |ui: &mut Ui| {
                 ui.horizontal_wrapped(|ui| {
                     if let Some(edge) = drag_handle(ui, tr("Task center")) {
@@ -388,6 +446,17 @@ impl ZwordApp {
                                     ))
                                     .color(DARK.observed),
                                 );
+                                if let Some(paused) = t.queue_paused()
+                                    && ui
+                                        .small_button(tr(if paused {
+                                            "Resume / retry"
+                                        } else {
+                                            "Pause queue"
+                                        }))
+                                        .clicked()
+                                {
+                                    pause = Some(i);
+                                }
                                 if pending {
                                     ui.label(tr("Waiting for model"));
                                     if ui.small_button(tr("Stop")).clicked() {
@@ -418,7 +487,12 @@ impl ZwordApp {
                         }
                     });
             };
-            if w.floating || ui.available_height() < 400. {
+            if w.merged {
+                Panel::left("cn.group")
+                    .resizable(true)
+                    .default_size(215.)
+                    .show(ui, &mut tasks);
+            } else if w.floating || ui.available_height() < 400. {
                 egui::Window::new(tr("Task center"))
                     .id(egui::Id::unique("cn.task.float"))
                     .default_size(egui::vec2(590., 160.))
@@ -447,10 +521,13 @@ impl ZwordApp {
                     .show(ui, &mut tasks);
             }
         }
-        if w.rail
-            && (w.nav_float
-                || (ui.available_width() >= if state.0 { 1460. } else { 1200. }
-                    && !self.layout.files))
+        if (w.merged && (!w.tasks || !w.show_jobs))
+            || (!w.merged
+                && !w.compact
+                && w.rail
+                && (w.nav_float
+                    || (ui.available_width() >= if state.0 { 1460. } else { 1200. }
+                        && !self.layout.files)))
         {
             let mut navigation = |ui: &mut Ui| {
                 ui.add_space(6.);
@@ -511,7 +588,12 @@ impl ZwordApp {
                         }
                     });
             };
-            if w.nav_float {
+            if w.merged {
+                Panel::left("cn.group")
+                    .resizable(true)
+                    .default_size(215.)
+                    .show(ui, &mut navigation);
+            } else if w.nav_float {
                 egui::Window::new(tr("Project navigation"))
                     .id(egui::Id::unique("cn.nav.float"))
                     .default_size(egui::vec2(205., 470.))
@@ -533,6 +615,9 @@ impl ZwordApp {
         if clear {
             self.desk.clear_cache();
             widgets::flash(ui.ctx(), tr("Search cache cleared"));
+        }
+        if let Some(i) = pause {
+            self.tabs[i].pause_queue();
         }
         if let Some((i, kind)) = cancel {
             if kind == 0 {

@@ -89,7 +89,11 @@ impl ZwordApp {
     /// Keep the launch action in the visual centre of an empty workspace.
     /// Populated lists scroll together on short or zoomed windows.
     pub(super) fn start_screen(&mut self, ui: &mut Ui) {
-        let width = ui.available_width().min(START_WIDTH);
+        let width = ui.available_width().min(if ui.available_width() >= 720. {
+            700.
+        } else {
+            START_WIDTH
+        });
         let available = ui.available_height();
         let rows = self.settings.recent.len().min(8) + self.sessions.len();
         let height = if rows == 0 {
@@ -97,6 +101,7 @@ impl ZwordApp {
         } else {
             438.0 + rows as f32 * 26.0
         };
+        let height = height + if width >= 680. { 60. } else { 0. };
         let inset = ((available - height) * 0.43).max(0.0);
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
@@ -181,39 +186,45 @@ impl ZwordApp {
             .color(DARK.text_muted),
         );
         ui.add_space(tokens::S3);
+        let wide = ui.available_width() >= 680.;
         let width = ui.available_width().min(356.);
         let gap = 8.;
-        ui.allocate_ui_with_layout(
-            egui::vec2(width, 32.),
-            egui::Layout::left_to_right(egui::Align::Center),
-            |ui| {
-                ui.spacing_mut().item_spacing.x = gap;
-                for (page, label) in [(8, "Dashboard"), (0, "Project workspace")] {
-                    let button =
-                        egui::Button::new(text::ui(crate::i18n::tr(label))).corner_radius(5.);
-                    let response = ui.add_sized([(width - gap) * 0.5, 30.], button);
-                    widgets::focus_ring(ui, &response);
-                    if response.clicked() {
-                        self.desk.open(page);
+        if wide {
+            self.desk.launch_cards(ui);
+        } else {
+            ui.allocate_ui_with_layout(
+                egui::vec2(width, 32.),
+                egui::Layout::left_to_right(egui::Align::Center),
+                |ui| {
+                    ui.spacing_mut().item_spacing.x = gap;
+                    for (page, label) in [(8, "Dashboard"), (0, "Project workspace")] {
+                        let button =
+                            egui::Button::new(text::ui(crate::i18n::tr(label))).corner_radius(5.);
+                        let response = ui.add_sized([(width - gap) * 0.5, 30.], button);
+                        widgets::focus_ring(ui, &response);
+                        if response.clicked() {
+                            self.desk.open(page);
+                        }
                     }
-                }
-            },
-        );
-        ui.allocate_ui_with_layout(
-            egui::vec2(width, 35.),
-            egui::Layout::left_to_right(egui::Align::Center),
-            |ui| {
-                ui.spacing_mut().item_spacing.x = gap;
-                for (page, label) in [(6, "Project memory"), (7, "Workspace layout")] {
-                    let b = egui::Button::new(text::ui(crate::i18n::tr(label))).corner_radius(5.);
-                    let response = ui.add_sized([(width - gap) * 0.5, 30.], b);
-                    widgets::focus_ring(ui, &response);
-                    if response.clicked() {
-                        self.desk.open(page)
+                },
+            );
+            ui.allocate_ui_with_layout(
+                egui::vec2(width, 35.),
+                egui::Layout::left_to_right(egui::Align::Center),
+                |ui| {
+                    ui.spacing_mut().item_spacing.x = gap;
+                    for (page, label) in [(6, "Project memory"), (7, "Workspace layout")] {
+                        let b =
+                            egui::Button::new(text::ui(crate::i18n::tr(label))).corner_radius(5.);
+                        let response = ui.add_sized([(width - gap) * 0.5, 30.], b);
+                        widgets::focus_ring(ui, &response);
+                        if response.clicked() {
+                            self.desk.open(page)
+                        }
                     }
-                }
-            },
-        );
+                },
+            );
+        }
         ui.add_space(tokens::S3);
         ui.allocate_ui_with_layout(
             egui::vec2(width, 28.),
@@ -722,6 +733,7 @@ impl eframe::App for ZwordApp {
         }
         self.menu_bar_and_strip(ui, &menus, &mut commands);
         self.desk_strip(ui);
+        self.function_tabs(ui);
         // Dialogs open below the toolbar and tab strip.
         crate::theme::widgets::set_chrome_bottom(&ctx, ui.available_rect_before_wrap().top());
         for command in commands {

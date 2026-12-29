@@ -50,13 +50,17 @@ python scripts/package_cn.py --gui "$dest\gui" --out "$dest\release"
 Get-Content "$dest\release\SHA256SUMS"
 ```
 
-手动发布前检查中文路径、语言切换、打开样例、代码文本和 Codex 会话定位。请将安装程序、两份压缩包和校验文件一起放到草稿，检查来源、版本号和未签名提示。仓库自带的上游发布流程面向上游引擎，社区版本使用 `cn-v4.0.0` 一类的标签。社区工作流只生成构建产物，不自动发布。
+手动发布前检查中文路径、语言切换、打开样例、代码文本和 Codex 会话定位。请将安装程序、两份压缩包和校验文件一起放到草稿，检查来源、版本号和未签名提示。仓库自带的上游发布流程面向上游引擎，社区版本使用 `cn-v5.0.0` 一类的标签。社区工作流只生成构建产物，不自动发布。
 
 ## 签名与验收
 
 Windows 构建可使用证书存储中的代码签名证书。将 Windows SDK 的 signtool.exe 加入构建进程 PATH，设置 `ZWORD_CN_SIGN_CERT` 为证书指纹，按需设置 `ZWORD_CN_TIMESTAMP_URL` 为 HTTPS 时间戳服务。使用 `ZWORD_CN_REQUIRE_SIGNATURE=1` 强制缺失证书时中止。签名发生在 GUI 去符号后和安装程序编译后，校验通过后再生成 SHA-256 清单。默认不签名，请在发布说明中保留真实的签名状态。
 
 日常测试跳过在线调用。本机登录后，可在 gui 目录运行 `cargo test --release --locked --lib live_codex_connection -- --ignored`，只发送固定连通性问题。使用自有示例分别验收安装版和便携版，检查旧目录回退、配置、中文显示和 MCP。
+
+## v5 回归
+
+使用指向合成文本 PDF 的 ZCN_PDF_SAMPLE 环境变量和快速入门中的可选环境，单独执行 pdf_local_sample 忽略测试，PDF 应包含 Local sample。常规测试使用内存向量表，检查同义词召回、不变分段复用、损坏备份拒绝、旧项目标识迁移与失败请求保留。桌面和命令行引擎独立发布，本版引擎和 MCP 锁定 0.2.5。
 
 ## v4 回归
 

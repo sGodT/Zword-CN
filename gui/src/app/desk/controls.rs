@@ -47,6 +47,7 @@ impl Desk {
             }
         });
         widgets::rule(ui);
+        self.transfer(ui);
         let project = &mut self.data.projects[self.data.selected];
         ui.label(text::caption(tr(
             "Projects store file references only. Removing a reference keeps the file.",
