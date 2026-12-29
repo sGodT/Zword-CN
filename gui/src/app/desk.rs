@@ -153,7 +153,7 @@ fn workspace_renders_in_all_schemes_at_narrow_widths() {
         );
         for page in 0..4 {
             app.desk.open(page);
-            let _ = ctx.run_ui(
+            let mut output = ctx.run_ui(
                 egui::RawInput {
                     screen_rect: Some(egui::Rect::from_min_size(
                         egui::Pos2::ZERO,
@@ -165,6 +165,7 @@ fn workspace_renders_in_all_schemes_at_narrow_widths() {
                     app.desk_window(ui.ctx());
                 },
             );
+            output.textures_delta.clear();
             assert!(app.desk.visible);
         }
     }

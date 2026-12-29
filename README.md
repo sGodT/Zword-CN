@@ -47,5 +47,6 @@ Zword-CN 在 [sai2fast/zword](https://github.com/sai2fast/zword) 的基础上修
 | [英文资源](gui/locales/en-US.json) · [中文资源](gui/locales/zh-CN.json) | 翻译与占位符 |
 | [开发说明](docs/zh-CN/DEVELOPMENT.md) | 编译、测试、打包、上游同步与贡献 |
 | [上游与修改说明](docs/zh-CN/UPSTREAM.md) | 基线提交、引擎散列和许可 |
+| [Benchmarks](benchmarks/README.md) | 上游基准测试、语料说明与结果依据 |
 
 项目沿用 [Apache-2.0](LICENSE)。原版文档与版权声明保留，字体及第三方库按各自许可分发。参见 [GUI 许可清单](gui/NOTICES.md)。提交反馈前请隐藏本机路径、会话信息和样例内容。

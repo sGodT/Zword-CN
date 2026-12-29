@@ -4,6 +4,11 @@
 # Never allow user-path, host-name, email, private-subject or proprietary-listing for a
 # directory: those categories must stay at zero findings, or carry one entry per reviewed file.
 
+# Reviewed the two identical six-byte binary matches in the embedded Han UI font.
+# Binary data, not contact details. SHA-256 as recorded in gui/assets/fonts/README
+# 1b7274b033972dcf912e0afe0751cfdc27a5dfdf4745ca8385ef51a00185dfab.
+email:gui/assets/fonts/HanUICN-Regular.ttf
+
 # Benchmark and test files named after a proprietary analysis subject (pe-x64-ntdll.dll.json,
 # ps5-preview, ...). They hold counts, timings, hashes, addresses and verdicts; listings of
 # those subjects were moved private or redacted (RIGHTS-AUDIT.md, "Rules applied").

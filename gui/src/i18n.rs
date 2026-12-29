@@ -184,7 +184,7 @@ mod tests {
         assert!(face.len() > 1_000_000);
         let ctx = egui::Context::default();
         ctx.set_fonts(crate::theme::fonts::definitions());
-        let _ = ctx.run_ui(Default::default(), |ui| {
+        let mut output = ctx.run_ui(Default::default(), |ui| {
             ui.fonts_mut(|fonts| {
                 for ch in CN
                     .chars()
@@ -194,5 +194,6 @@ mod tests {
                 }
             });
         });
+        output.textures_delta.clear();
     }
 }
