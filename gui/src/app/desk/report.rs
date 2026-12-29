@@ -55,9 +55,14 @@ fn markdown(s: &str) -> String {
 
 impl Desk {
     pub(super) fn report(&mut self, ui: &mut Ui) {
-        ui.checkbox(&mut self.verified_only, tr("Verified findings only"));
+        ui.checkbox(&mut self.chinese_report, tr("Chinese reading report"));
+        if !self.chinese_report {
+            ui.checkbox(&mut self.verified_only, tr("Verified findings only"));
+        }
         let p = &self.data.projects[self.data.selected];
-        let s = if self.verified_only {
+        let s = if self.chinese_report {
+            dashboard::chinese(p)
+        } else if self.verified_only {
             let approved = p.verified();
             format!(
                 "{}\n{} · {} / {}\n\n{}",

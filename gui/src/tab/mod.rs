@@ -30,7 +30,7 @@ use crate::views::inspection::DetailPanel;
 mod annotate;
 mod changes;
 mod codex;
-pub(crate) use codex::Toolkit;
+pub(crate) use codex::{AssistantDock, Index as KnowledgeIndex, Toolkit};
 mod decompile;
 #[cfg(test)]
 mod document_retry;

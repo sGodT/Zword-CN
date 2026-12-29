@@ -91,6 +91,61 @@ fn whole_function_favorites_and_providers_stay_separate() {
 }
 
 #[test]
+fn one_file_two_projects_never_share_memory() {
+    let mut tab = fixture();
+    let mut tools = Toolkit::default();
+    tools.project = "first".into();
+    tab.sync_policy(&tools);
+    let s = tab.codex_source().unwrap();
+    tab.codex.finish(
+        Request {
+            provider: Provider::Codex,
+            model: String::new(),
+            mode: Mode::Ask,
+            question: "Q".into(),
+            source: s.clone(),
+            context: "secret".into(),
+            favorite: true,
+        },
+        Ok("A".into()),
+    );
+    tab.codex.question = "unfinished".into();
+    tab.codex.flow.plan.push(s);
+    tools.project = "second".into();
+    tab.sync_policy(&tools);
+    assert!(
+        tab.codex.question.is_empty()
+            && tab.codex.history.is_empty()
+            && tab.codex.flow.plan.is_empty()
+    );
+}
+#[test]
+#[ignore = "Run with the two loopback test responders"]
+fn local_review_round_trip() {
+    let mut tab = fixture();
+    let mut tools = Toolkit::default();
+    tools.offline = true;
+    tab.sync_policy(&tools);
+    let src = tab.codex_source().unwrap();
+    let ctx = egui::Context::default();
+    let c = &mut tab.codex;
+    c.studio.model = "cn-test-a".into();
+    c.second_model = "cn-test-b".into();
+    c.review = true;
+    c.flow.synthesize = true;
+    c.submit(&ctx, &src, Mode::Ask, "5 + 7");
+    let deadline = Instant::now() + Duration::from_secs(25);
+    while c.busy() && Instant::now() < deadline {
+        c.receive();
+        c.run_next(&ctx);
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(c.history.len(), 3);
+    let last = &c.history[2];
+    assert_eq!(last.request.mode, Mode::Cross);
+    assert_eq!(last.answer.as_deref(), Ok("CN_REVIEW_OK"));
+}
+#[test]
 fn offline_blocks_every_cloud_route_and_duplicate_reviews() {
     let mut tab = fixture();
     let mut tools = Toolkit::default();
@@ -121,6 +176,8 @@ fn assistant_draws_in_all_docks_and_short_windows() {
     let mut tools = Toolkit::default();
     for (dock, w, h) in [
         (studio::Dock::Right, 1350., 780.),
+        (studio::Dock::Top, 1200., 840.),
+        (studio::Dock::Bottom, 1090., 660.),
         (studio::Dock::Left, 900., 630.),
         (studio::Dock::Floating, 540., 420.),
     ] {

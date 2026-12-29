@@ -11,10 +11,15 @@ pub(crate) struct Toolkit {
     pub(crate) dock: Dock,
     pub(crate) offline: bool,
     #[serde(skip)]
+    pub(crate) private: bool,
+    #[serde(skip)]
     pub(crate) project: String,
     #[serde(skip)]
     pub(crate) attachment: String,
+    #[serde(skip)]
+    pub(crate) index: Option<std::sync::Arc<Index>>,
     prompts: Vec<Template>,
+    profiles: Vec<(Provider, String)>,
     #[serde(skip)]
     title: String,
     #[serde(skip)]
@@ -31,6 +36,8 @@ pub(crate) enum Dock {
     #[default]
     Right,
     Floating,
+    Top,
+    Bottom,
 }
 
 #[derive(Clone, Serialize, Deserialize, Debug)]
@@ -40,6 +47,10 @@ struct Template {
     prompt: String,
     #[serde(default)]
     enabled: bool,
+    #[serde(default)]
+    location: bool,
+    #[serde(default)]
+    excerpt: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -75,6 +86,8 @@ impl Toolkit {
                 return Err(());
             }
             item.enabled = false;
+            item.location = false;
+            item.excerpt = false;
         }
         self.prompts.extend(templates);
         Ok(())
@@ -84,6 +97,7 @@ impl Toolkit {
         self.dock_buttons(ui);
         widgets::rule(ui);
         ui.label(text::header(tr("Prompt extensions")));
+        ui.label(tr("Permissions apply only when inserting a template. Imports reset access. No scripts or automatic sends."));
         ui.add(
             egui::Label::new(tr(
                 "JSON templates only. Imported prompts start disabled and never run automatically.",
@@ -114,6 +128,8 @@ impl Toolkit {
                     name: self.title.clone(),
                     prompt: self.content.clone(),
                     enabled: true,
+                    location: false,
+                    excerpt: false,
                 };
                 self.error = self
                     .import(&serde_json::to_vec(&[row]).unwrap_or_default())
@@ -186,6 +202,8 @@ impl Toolkit {
             }
             ui.horizontal_wrapped(|ui| {
                 ui.checkbox(&mut p.enabled, &p.name);
+                ui.checkbox(&mut p.location, tr("Insert location"));
+                ui.checkbox(&mut p.excerpt, tr("Insert prepared excerpt"));
                 if i > 0 && ui.small_button(tr("Move up")).clicked() {
                     up = Some(i);
                 }
@@ -214,18 +232,65 @@ impl Toolkit {
             self.prompts.swap(i, i - 1);
         }
     }
+    pub(super) fn models(&mut self, ui: &mut Ui, chat: &mut Chat) {
+        ui.add_enabled_ui(!chat.busy(), |ui| {
+            let pair = (chat.studio.provider, chat.studio.model.trim().to_owned());
+            if pair.0 != Provider::Codex
+                && !pair.1.is_empty()
+                && self.profiles.len() < 16
+                && !self.profiles.contains(&pair)
+                && ui.button(tr("Save model preset")).clicked()
+            {
+                self.profiles.push(pair);
+            }
+            let mut remove = None;
+            for (i, (p, m)) in self.profiles.iter().enumerate() {
+                if !chat.allowed(*p) {
+                    continue;
+                }
+                ui.horizontal_wrapped(|ui| {
+                    if ui.small_button(format!("{} · {}", p.label(), m)).clicked() {
+                        chat.stop();
+                        chat.studio.provider = *p;
+                        chat.studio.model.clone_from(m);
+                        chat.context.clear();
+                        chat.connection.clear();
+                    }
+                    if chat.review && ui.small_button(tr("Use as reviewer")).clicked() {
+                        chat.reviewer = *p;
+                        chat.second_model.clone_from(m);
+                        chat.context.clear();
+                    }
+                    if ui.small_button("×").clicked() {
+                        remove = Some(i);
+                    }
+                });
+            }
+            if let Some(i) = remove {
+                self.profiles.remove(i);
+            }
+        });
+    }
     pub(crate) fn dock_buttons(&mut self, ui: &mut Ui) {
         ui.horizontal_wrapped(|ui| {
             for (d, name) in [
                 (Dock::Left, "Dock left"),
                 (Dock::Right, "Dock right"),
                 (Dock::Floating, "Float panel"),
+                (Dock::Top, "Dock top"),
+                (Dock::Bottom, "Dock bottom"),
             ] {
                 ui.selectable_value(&mut self.dock, d, tr(name));
             }
         });
     }
-    pub(super) fn templates(&self, ui: &mut Ui, question: &mut String, focus: &mut bool) {
+    pub(super) fn templates(
+        &self,
+        ui: &mut Ui,
+        question: &mut String,
+        focus: &mut bool,
+        source: Option<&Source>,
+    ) {
         ui.menu_button(tr("Templates"), |ui| {
             ui.set_max_width(290.);
             for (title, prompt) in [
@@ -243,12 +308,7 @@ impl Toolkit {
                 ),
             ]
             .into_iter()
-            .chain(
-                self.prompts
-                    .iter()
-                    .filter(|p| p.enabled)
-                    .map(|p| (p.name.as_str(), p.prompt.as_str())),
-            ) {
+            {
                 if ui
                     .add(egui::Button::new(title).wrap_mode(egui::TextWrapMode::Wrap))
                     .on_hover_text(prompt)
@@ -258,6 +318,33 @@ impl Toolkit {
                     question.push_str(prompt);
                     *focus = true;
                     ui.close()
+                }
+            }
+            for p in self
+                .prompts
+                .iter()
+                .filter(|p| p.enabled && !p.prompt.trim().is_empty())
+            {
+                let mut body = p.prompt.clone();
+                if p.location
+                    && let Some(s) = source
+                {
+                    body.push('\n');
+                    body.push_str(&s.title());
+                }
+                if p.excerpt && !self.private && !self.attachment.is_empty() {
+                    body.push('\n');
+                    body.push_str(&self.attachment);
+                }
+                if ui
+                    .add_enabled(body.chars().count() <= 1600, egui::Button::new(&p.name))
+                    .on_hover_text(&body)
+                    .on_disabled_hover_text(tr("Shorten the template or excerpt."))
+                    .clicked()
+                {
+                    *question = body;
+                    *focus = true;
+                    ui.close();
                 }
             }
         });

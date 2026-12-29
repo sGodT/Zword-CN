@@ -352,6 +352,52 @@ pub fn folded(ctx: &egui::Context, rail: Rail) -> bool {
 /// Show `rail`'s side panel in `ui` as `fit` says, with `add_contents` in
 /// it when it is open. The open panel slides in and out when the user
 /// shows or hides it; a drag on its edge sets the user's width.
+pub(crate) fn drop_edge(ctx: &egui::Context) -> Option<u8> {
+    let p = ctx.pointer_latest_pos()?;
+    let r = ctx.content_rect();
+    let x = (p.x - r.min.x) / r.width();
+    let y = (p.y - r.min.y) / r.height();
+    Some(if x < 0.22 {
+        0
+    } else if x > 0.78 {
+        1
+    } else if y < 0.22 {
+        3
+    } else if y > 0.78 {
+        4
+    } else {
+        2
+    })
+}
+pub(crate) fn bind_edges(ctx: &egui::Context, edges: &mut [u8; 2]) {
+    ctx.data_mut(|d| {
+        if let Some((i, edge)) = d.remove_temp::<(usize, u8)>(Id::unique("cn.rail.move"))
+            && i < 2
+        {
+            edges[i] = edge;
+        }
+        d.insert_temp(Id::unique("cn.rail.edges"), *edges);
+    });
+}
+fn drag_bar(ui: &mut Ui, rail: Rail) {
+    let grip = ui
+        .add(
+            egui::Label::new(
+                crate::theme::text::caption(format!("≡  {}", rail_name(rail)))
+                    .color(DARK.text_muted),
+            )
+            .sense(Sense::drag()),
+        )
+        .on_hover_text(crate::i18n::tr(
+            "Drag to an edge to dock or to the center to float.",
+        ));
+    if grip.drag_stopped()
+        && let Some(edge) = drop_edge(ui.ctx())
+    {
+        ui.ctx()
+            .data_mut(|d| d.insert_temp(Id::unique("cn.rail.move"), (rail_index(rail), edge)));
+    }
+}
 pub fn side_panel(ui: &mut Ui, rail: Rail, fit: Fit, add_contents: impl FnOnce(&mut Ui)) {
     let ctx = ui.ctx().clone();
     let salt = panel_salt(rail);
@@ -359,9 +405,41 @@ pub fn side_panel(ui: &mut Ui, rail: Rail, fit: Fit, add_contents: impl FnOnce(&
         Rail::Functions => FUNCTIONS_MIN,
         Rail::Inspector => INSPECTOR_MIN,
     };
-    let panel = |salt: &'static str| match rail {
-        Rail::Functions => egui::Panel::left(salt),
-        Rail::Inspector => egui::Panel::right(salt),
+    let edges = ctx.data(|d| d.get_temp::<[u8; 2]>(Id::unique("cn.rail.edges")));
+    let edge = edges.unwrap_or([0, 1])[rail_index(rail)];
+    if edge >= 2 && fit != Fit::Hidden {
+        if edge == 2 || ui.available_height() < 390. {
+            egui::Window::new(rail_name(rail))
+                .id(Id::unique(("cn.rail.float", salt)))
+                .default_size(vec2(420., 480.))
+                .show(&ctx, |ui| {
+                    drag_bar(ui, rail);
+                    add_contents(ui);
+                });
+        } else {
+            let panel = if edge == 3 {
+                egui::Panel::top(("cn.rail.top", salt))
+            } else {
+                egui::Panel::bottom(("cn.rail.bottom", salt))
+            };
+            panel
+                .default_size(220.)
+                .min_size(105.)
+                .max_size(ui.available_height() * 0.45)
+                .resizable(true)
+                .show(ui, |ui| {
+                    drag_bar(ui, rail);
+                    add_contents(ui);
+                });
+        }
+        return;
+    }
+    let panel = |salt: &'static str| {
+        if edge == 0 {
+            egui::Panel::left(salt)
+        } else {
+            egui::Panel::right(salt)
+        }
     };
     let (width, max) = match fit {
         Fit::Folded => {
@@ -414,6 +492,9 @@ pub fn side_panel(ui: &mut Ui, rail: Rail, fit: Fit, add_contents: impl FnOnce(&
             ui.expand_to_include_rect(rect);
             let mut contents =
                 ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(*ui.layout()));
+            if edges.is_some() {
+                drag_bar(&mut contents, rail);
+            }
             add_contents(&mut contents);
         });
     if let Some(response) = response {

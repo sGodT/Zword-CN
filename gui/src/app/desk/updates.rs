@@ -7,6 +7,8 @@ type ResultList = Result<Option<(Version, bool)>, ()>;
 pub(super) struct Check {
     pending: Option<std::sync::mpsc::Receiver<ResultList>>,
     result: Option<ResultList>,
+    verification: Option<std::sync::mpsc::Receiver<bool>>,
+    verified: Option<bool>,
 }
 
 fn newest(data: &[u8]) -> ResultList {
@@ -67,24 +69,132 @@ fn public_versions() -> ResultList {
     }
     newest(&result.stdout)
 }
+fn verify_file(path: &std::path::Path) -> bool {
+    use sha2::{Digest, Sha256};
+    let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+        return false;
+    };
+    if !name.starts_with("Zword-CN-v") || !(name.ends_with(".zip") || name.ends_with("-setup.exe"))
+    {
+        return false;
+    }
+    let manifest = path.with_file_name("SHA256SUMS");
+    if !manifest
+        .metadata()
+        .is_ok_and(|m| m.is_file() && m.len() <= 65536)
+    {
+        return false;
+    }
+    let Ok(s) = std::fs::read_to_string(manifest) else {
+        return false;
+    };
+    let mut found = s
+        .lines()
+        .filter_map(|l| l.split_once("  "))
+        .filter(|(_, n)| *n == name);
+    let Some((expected, _)) = found.next() else {
+        return false;
+    };
+    if found.next().is_some() || expected.len() != 64 {
+        return false;
+    }
+    let Ok(mut file) = std::fs::File::open(path) else {
+        return false;
+    };
+    let mut hasher = Sha256::new();
+    std::io::copy(&mut file, &mut hasher).is_ok()
+        && expected.eq_ignore_ascii_case(&format!("{:x}", hasher.finalize()))
+}
 impl Check {
+    pub(super) fn verify(&mut self, ui: &mut Ui) {
+        ui.horizontal_wrapped(|ui| {
+            if ui
+                .add_enabled(
+                    self.verification.is_none(),
+                    egui::Button::new(tr("Verify local package")),
+                )
+                .clicked()
+                && let Some(path) = crate::file_dialog::new()
+                    .add_filter("Zword-CN", &["zip", "exe"])
+                    .pick_file()
+            {
+                let (tx, rx) = std::sync::mpsc::channel();
+                self.verified = None;
+                self.verification = Some(rx);
+                let ctx = ui.ctx().clone();
+                let _ = std::thread::Builder::new().spawn(move || {
+                    let _ = tx.send(verify_file(&path));
+                    ctx.request_repaint();
+                });
+            }
+            if let Some(rx) = &self.verification {
+                match rx.try_recv() {
+                    Ok(ok) => {
+                        self.verified = Some(ok);
+                        self.verification = None;
+                    }
+                    Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                        self.verified = Some(false);
+                        self.verification = None;
+                    }
+                    Err(_) => {
+                        ui.spinner();
+                    }
+                }
+            }
+            if let Some(ok) = self.verified {
+                ui.label(
+                    text::caption(tr(if ok {
+                        "SHA-256 matches the local manifest"
+                    } else {
+                        "Missing manifest or SHA-256 mismatch"
+                    }))
+                    .color(if ok { DARK.ok } else { DARK.warn }),
+                );
+            }
+        });
+        ui.label(text::caption(tr("Keep SHA256SUMS beside the package. To restore the backup, exit and run Setup with --rollback.")));
+    }
+    pub(super) fn once(&mut self, ctx: &egui::Context) {
+        if self.pending.is_some() || self.result.is_some() {
+            return;
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        let repaint = ctx.clone();
+        self.pending = Some(rx);
+        let _ = std::thread::Builder::new()
+            .name("cn-updates".into())
+            .spawn(move || {
+                let _ = tx.send(public_versions());
+                repaint.request_repaint();
+            });
+    }
+    pub(super) fn tick(&mut self, ctx: &egui::Context) {
+        if let Some(rx) = &self.pending {
+            match rx.try_recv() {
+                Ok(v) => {
+                    self.result = Some(v);
+                    self.pending = None;
+                }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    self.result = Some(Err(()));
+                    self.pending = None;
+                }
+                Err(_) => {}
+            }
+            if let Some(Ok(Some((v, true)))) = &self.result
+                && Version::parse(env!("CARGO_PKG_VERSION")).is_ok_and(|now| now < *v)
+            {
+                widgets::flash(ctx, tr("New version available in connection check"));
+            }
+        }
+    }
     pub(super) fn show(&mut self, ui: &mut Ui) {
         ui.horizontal_wrapped(|ui|{
             if ui.add_enabled(self.pending.is_none(),egui::Button::new(tr("Check for updates"))).on_hover_text(tr("Query public GitHub releases")).clicked(){
-                let (tx,rx)=std::sync::mpsc::channel();
-                let ctx=ui.ctx().clone();
-                self.pending=Some(rx);self.result=None;
-                let _=std::thread::Builder::new().name("zword-public-releases".into()).spawn(move||{
-                    let _=tx.send(public_versions());ctx.request_repaint();
-                });
+                self.result=None;self.once(ui.ctx());
             }
-            if let Some(rx)=&self.pending{
-                match rx.try_recv(){
-                    Ok(v)=>{self.result=Some(v);self.pending=None;}
-                    Err(std::sync::mpsc::TryRecvError::Disconnected)=>{ self.result=Some(Err(()));self.pending=None; }
-                    Err(_)=>{ui.spinner();}
-                }
-            }
+            self.tick(ui.ctx());if self.pending.is_some(){ui.spinner();}
             match &self.result{
                 Some(Ok(Some((v,available))))=>{
                     ui.label(format!("{}  v{v}",tr("Latest public version")));
@@ -102,6 +212,17 @@ impl Check {
     }
 }
 
+#[test]
+fn checksums_match_only_the_selected_name_and_bytes() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("Zword-CN-v4.0.0-test.zip");
+    std::fs::write(&p, "abc").unwrap();
+    assert!(!verify_file(&p));
+    std::fs::write(d.path().join("SHA256SUMS"),"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  Zword-CN-v4.0.0-test.zip").unwrap();
+    assert!(verify_file(&p));
+    std::fs::write(&p, "xyz").unwrap();
+    assert!(!verify_file(&p));
+}
 #[test]
 fn version_check_filters_drafts_previews_and_unrelated_tags() {
     let v=newest(br#"[{"draft":true,"prerelease":false,"tag_name":"cn-v4.0.0"},

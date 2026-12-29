@@ -11,13 +11,13 @@ using System.Security.Cryptography;
 using System.Text;
 [assembly: AssemblyTitle("Zword-CN Setup")]
 [assembly: AssemblyProduct("Zword-CN")]
-[assembly: AssemblyVersion("3.0.0.0")]
-[assembly: AssemblyFileVersion("3.0.0.0")]
+[assembly: AssemblyVersion("4.0.0.0")]
+[assembly: AssemblyFileVersion("4.0.0.0")]
 
 static class Setup
 {
-    const string Product = "Zword-CN 3.0.0";
-    const string Bundle = "Zword-CN-v3.0.0-windows-x64";
+    const string Product = "Zword-CN 4.0.0";
+    const string Bundle = "Zword-CN-v4.0.0-windows-x64";
 
     static string Hex(string path)
     {
@@ -29,7 +29,7 @@ static class Setup
     static void Verify(string root)
     {
         var gui = Path.Combine(root,"zword-gui.exe");
-        if (FileVersionInfo.GetVersionInfo(gui).ProductVersion != "3.0.0" ||
+        if (FileVersionInfo.GetVersionInfo(gui).ProductVersion != "4.0.0" ||
             !File.ReadAllText(Path.Combine(root,"THIRD-PARTY-NOTICES.txt")).Contains(Hex(gui)) ||
             Hex(Path.Combine(root,"zword.exe")) != "0c302f04abba7929da90f4e63d8788fde19b3dcdc54ef9615d955aa617f3364f" ||
             Hex(Path.Combine(root,"zword-mcp.exe")) != "0eaaa0a3379e5baab9a78d62dfb33781d5d794d1f7c62c4cba4f1160b8d8936b")
@@ -46,7 +46,7 @@ static class Setup
             catch (Exception e)
             {
                 int code = e.HResult & 65535;
-                if (i >= 11 || (code != 5 && code != 32 && code != 33)) throw;
+                if (i >= 27 || (code != 5 && code != 32 && code != 33)) throw;
                 Thread.Sleep(Math.Min(1000,50 << i));
             }
         }
@@ -65,6 +65,54 @@ static class Setup
             if(Hex(path) != Hex(target)) throw new InvalidDataException("文件校验失败 " + relative);
         }
         Verify(destination);
+    }
+
+    static string Fingerprint(string root)
+    {
+        if((File.GetAttributes(root)&FileAttributes.ReparsePoint)!=0)
+            throw new IOException("不能对链接目录执行回退。");
+        string result = "";
+        foreach(string name in new[]{"zword-gui.exe","zword.exe","zword-mcp.exe"})
+        {
+            string path=Path.Combine(root,name);
+            if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0) throw new IOException("不支持链接文件。");
+            result+=Hex(path);
+        }
+        return result;
+    }
+
+    static void Remember(string programs,string backup)
+    {
+        var record=Path.Combine(programs,"Zword-CN.previous.txt");
+        var temp=record+"."+Guid.NewGuid().ToString("N");
+        File.WriteAllLines(temp,new[]{Path.GetFileName(backup),Fingerprint(backup)},Encoding.ASCII);
+        if(File.Exists(record)) File.Replace(temp,record,null);
+        else File.Move(temp,record);
+    }
+
+    static void Restore(string programs,bool checkOnly,bool simulation)
+    {
+        var lines=File.ReadAllLines(Path.Combine(programs,"Zword-CN.previous.txt"),Encoding.ASCII);
+        const string prefix="Zword-CN.backup-";
+        Guid id;
+        if(lines.Length!=2 || !lines[0].StartsWith(prefix,StringComparison.Ordinal)
+           || !Guid.TryParseExact(lines[0].Substring(prefix.Length),"N",out id)
+           || lines[0]!=prefix+id.ToString("N")) throw new IOException("无效的回退记录。");
+        string backup=Path.Combine(programs,lines[0]);
+        string current=Path.Combine(programs,"Zword-CN");
+        if(Fingerprint(backup)!=lines[1]) throw new IOException("备份校验不匹配，已取消。");
+        Fingerprint(current);
+        string version=FileVersionInfo.GetVersionInfo(Path.Combine(backup,"zword-gui.exe")).ProductVersion;
+        if(checkOnly) return;
+        if(!simulation && MessageBox.Show("请保存工作并退出 Zword-CN。将恢复版本 "+version+"，同时保留当前程序。配置文件不会被替换。是否继续？",
+            Product,MessageBoxButtons.OKCancel,MessageBoxIcon.Warning)!=DialogResult.OK) return;
+        if(!simulation && Process.GetProcessesByName("zword-gui").Length!=0) throw new IOException("请先关闭 Zword-CN。");
+        string displaced=Path.Combine(programs,prefix+Guid.NewGuid().ToString("N"));
+        MoveFolder(current,displaced);
+        try{MoveFolder(backup,current);}
+        catch{MoveFolder(displaced,current);throw;}
+        try{Remember(programs,displaced);}
+        catch{MoveFolder(current,backup);MoveFolder(displaced,current);throw;}
     }
 
     static void Install(string root, string programs)
@@ -99,6 +147,7 @@ static class Setup
             MoveFolder(empty,current);
             placed=true;
             CopyVerified(root,current);
+            if(wasInstalled) Remember(programs,backup);
         }
         catch
         {
@@ -134,6 +183,16 @@ static class Setup
     [STAThread]
     static int Main(string[] args)
     {
+        if(args.Length==1 && (args[0]=="--rollback" || args[0]=="--check-backup"))
+        {
+            try{
+                Restore(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs"),args[0]=="--check-backup",false);
+                return 0;
+            }catch(Exception ex){
+                if(args[0]=="--rollback") MessageBox.Show(ex.Message,Product);
+                return 3;
+            }
+        }
         bool verify = args.Length == 1 && args[0] == "--check-only";
         bool unattended = args.Length == 1 && args[0] == "--install";
         if (args.Length > 0 && !verify && !unattended) return 2;
@@ -167,9 +226,15 @@ static class Setup
                     Verify(root);
                     if (verify)
                     {
-                        string check = Path.Combine(stage,"copy-check");
-                        Directory.CreateDirectory(check);
-                        CopyVerified(root,check);
+                        var testBackup=Path.Combine(stage,"Zword-CN.backup-"+Guid.NewGuid().ToString("N"));
+                        // The extracted files may still have open scanner handles.
+                        // Exercise the directory swap on two independent verified copies.
+                        CopyVerified(root,testBackup);
+                        CopyVerified(root,Path.Combine(stage,"Zword-CN"));
+                        Remember(stage,testBackup);
+                        Restore(stage,false,true);
+                        Restore(stage,true,true);
+                        Verify(Path.Combine(stage,"Zword-CN"));
                     }
                     else Install(root,parent);
                 }

@@ -183,6 +183,49 @@ impl Comparison {
             s.total,
             tr("Rows shown / matches")
         )));
+        if !s.entries.is_empty() {
+            let mut counts = [0usize; 4];
+            for row in &s.entries {
+                counts[if row.ambiguous {
+                    3
+                } else if row.cells.iter().any(Option::is_none) {
+                    2
+                } else if row.differs() {
+                    1
+                } else {
+                    0
+                }] += 1;
+            }
+            ui.label(text::caption(tr("Visible index rows")));
+            let width = ui.available_width();
+            let (r, _) = ui.allocate_exact_size(egui::vec2(width, 9.), egui::Sense::hover());
+            let mut x = r.left();
+            let colors = [DARK.ok, DARK.observed, DARK.warn, DARK.text_muted];
+            for (i, n) in counts.iter().enumerate() {
+                let w = width * (*n as f32) / s.entries.len() as f32;
+                ui.painter().rect_filled(
+                    egui::Rect::from_min_size(egui::pos2(x, r.top()), egui::vec2(w, r.height())),
+                    0.,
+                    colors[i],
+                );
+                x += w;
+            }
+            ui.horizontal_wrapped(|ui| {
+                for (i, label) in [
+                    "Same metadata",
+                    "Moved or resized",
+                    "Missing in index",
+                    "Multiple",
+                ]
+                .iter()
+                .enumerate()
+                {
+                    ui.label(
+                        text::caption(format!("{}  {}", tr(label), counts[i])).color(colors[i]),
+                    );
+                }
+            });
+        }
         if s.limited {
             ui.label(
                 text::caption(tr("Partial index. A blank cell does not prove absence."))

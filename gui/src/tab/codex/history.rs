@@ -1,145 +1,352 @@
 // theme-lint: 0
-//! Optional per-store, per-artifact archive. No credentials, stderr or incomplete turns.
+//! One encrypted manifest per project, store and artifact. Unchanged answers
+//! keep their sealed objects. Only the small manifest is replaced on draft edits.
 use super::*;
 use sha2::{Digest, Sha256};
-use std::path::PathBuf;
+use std::{
+    collections::HashMap,
+    fs,
+    io::Write,
+    path::{Path, PathBuf},
+    sync::mpsc,
+    thread,
+};
 
-#[derive(Default)]
-pub(super) struct Archive {
-    key: Option<String>,
-    path: Option<PathBuf>,
-    pub(super) enabled: bool,
-    pub(super) failed: bool,
-    revision: Option<[u8; 32]>,
+type Row = (Request, String);
+type Hash = [u8; 32];
+fn hash(data: &[u8]) -> Hash {
+    Sha256::digest(data).into()
 }
-
-impl Chat {
-    pub(super) fn bind(&mut self, binary: &str, store: &str, enabled: bool) {
-        let key = format!("{:x}", Sha256::digest(format!("{store}\0{binary}")));
-        if self.archive.key.as_ref() == Some(&key) && self.archive.enabled == enabled {
-            return;
-        }
-        if self.archive.key.is_some() {
-            let changed_file = self.archive.key.as_ref() != Some(&key);
-            self.stop();
-            self.history.clear();
-            self.context.clear();
-            self.page = None;
-            self.review = false;
-            self.observed = None;
-            if changed_file {
-                self.question.clear();
+fn id(data: &[u8]) -> String {
+    format!("{:x}", Sha256::digest(data))
+}
+fn scope(project: &str, store: &str, binary: &str) -> String {
+    id(format!("v4\0{project}\0{store}\0{binary}").as_bytes())
+}
+fn read(path: &Path, max: u64) -> Result<Option<Vec<u8>>, ()> {
+    match fs::symlink_metadata(path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Ok(m) if m.is_file() && m.len() <= max => fs::read(path).map(Some).map_err(|_| ()),
+        _ => Err(()),
+    }
+}
+fn atomic(path: &Path, data: &[u8]) -> Result<(), ()> {
+    let mut tmp = tempfile::NamedTempFile::new_in(path.parent().ok_or(())?).map_err(|_| ())?;
+    tmp.write_all(data)
+        .and_then(|_| tmp.as_file().sync_all())
+        .map_err(|_| ())?;
+    tmp.persist(path).map_err(|_| ())?;
+    Ok(())
+}
+fn valid(rows: &[Row], binary: &str) -> bool {
+    let stars = rows.iter().filter(|(r, _)| r.favorite).count();
+    stars <= HISTORY_LIMIT
+        && rows.len() - stars <= HISTORY_LIMIT
+        && rows
+            .iter()
+            .all(|(r, _)| r.source.binary == binary && r.source.code.len() <= CODE_LIMIT)
+}
+fn unseal(data: &[u8]) -> Result<Vec<u8>, ()> {
+    #[cfg(windows)]
+    if !data.starts_with(b"ZCN2\0") {
+        return Err(());
+    }
+    protect::open(data)
+}
+#[derive(Default, serde::Serialize, serde::Deserialize)]
+struct Index {
+    key: String,
+    blobs: Vec<String>,
+    draft: String,
+}
+struct Disk {
+    root: PathBuf,
+    revision: Option<Hash>,
+    index: Index,
+    cache: HashMap<Hash, String>,
+}
+impl Disk {
+    fn open(root: PathBuf, key: String, binary: &str) -> Result<(Self, Vec<Row>), ()> {
+        let old = read(&root.join("index"), 131072)?;
+        let index: Index = if let Some(data) = &old {
+            serde_json::from_slice(&unseal(data)?).map_err(|_| ())?
+        } else {
+            Index {
+                key: key.clone(),
+                ..Default::default()
             }
-            self.confirm_clear = false;
-        }
-        let path = crate::paths::profile_override()
-            .map(PathBuf::from)
-            .or_else(|| eframe::storage_dir(crate::paths::APP_ID))
-            .map(|root| root.join("chat-v1").join(format!("{key}.json")));
-        self.archive = Archive {
-            key: Some(key),
-            path,
-            enabled,
-            ..Default::default()
         };
-        if enabled && self.archive.load(binary, &mut self.history).is_err() {
-            self.archive.failed = true
+        if index.key != key || index.blobs.len() > 2 * HISTORY_LIMIT || index.draft.len() > 16000 {
+            return Err(());
         }
-    }
-}
-
-impl Archive {
-    fn read(&self) -> Result<Option<Vec<u8>>, ()> {
-        let path = self.path.as_ref().ok_or(())?;
-        match std::fs::metadata(path) {
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Ok(meta) if meta.len() <= 48 * 1024 * 1024 => {
-                std::fs::read(path).map(Some).map_err(|_| ())
-            }
-            _ => Err(()),
-        }
-    }
-    fn load(&mut self, binary: &str, history: &mut Vec<Exchange>) -> Result<(), ()> {
-        if let Some(bytes) = self.read()? {
-            let rows: Vec<(Request, String)> =
-                serde_json::from_slice(&protect::open(&bytes)?).map_err(|_| ())?;
-            if rows.len() > HISTORY_LIMIT * 2
-                || rows.iter().filter(|(r, _)| r.favorite).count() > HISTORY_LIMIT
-                || rows
-                    .iter()
-                    .any(|(r, _)| r.source.binary != binary || r.source.code.len() > CODE_LIMIT)
-            {
+        let mut rows = vec![];
+        let mut cache = HashMap::new();
+        let mut total = 0;
+        for name in &index.blobs {
+            if name.len() != 64 || !name.bytes().all(|c| c.is_ascii_hexdigit()) {
                 return Err(());
             }
-            self.revision = Some(Sha256::digest(&bytes).into());
-            history.extend(rows.into_iter().map(|(request, body)| Exchange {
-                request,
-                answer: Ok(body),
-            }));
-            // A successfully loaded legacy JSON archive is migrated atomically.
-            // A rejected, stale or unreadable archive is never overwritten.
-            #[cfg(windows)]
-            if bytes.first() == Some(&b'[') && self.enabled {
-                self.write(history)?;
+            let buf = read(&root.join(name), 2097152)?.ok_or(())?;
+            total += buf.len();
+            if total > 48 * 1024 * 1024 || id(&buf) != *name {
+                return Err(());
+            }
+            let raw = unseal(&buf)?;
+            cache.insert(hash(&raw), name.clone());
+            rows.push(serde_json::from_slice(&raw).map_err(|_| ())?);
+        }
+        if !valid(&rows, binary) {
+            return Err(());
+        }
+        Ok((
+            Self {
+                root,
+                index,
+                cache,
+                revision: old.as_deref().map(hash),
+            },
+            rows,
+        ))
+    }
+    fn commit(&mut self, rows: Option<Vec<Row>>, draft: Option<String>) -> Result<(), ()> {
+        let root = &self.root;
+        crate::paths::ensure_private_dir(root).map_err(|_| ())?;
+        let path = root.join("index");
+        let lock = fs::OpenOptions::new()
+            .create(true)
+            .write(true)
+            .truncate(false)
+            .open(root.join("lock"))
+            .map_err(|_| ())?;
+        lock.try_lock().map_err(|_| ())?;
+        if read(&path, 131072)?.as_deref().map(hash) != self.revision {
+            return Err(());
+        }
+        let mut garbage = vec![];
+        if let Some(rows) = rows {
+            let mut next = HashMap::new();
+            let mut names = vec![];
+            let mut total = 0;
+            for row in rows {
+                let raw = serde_json::to_vec(&row).map_err(|_| ())?;
+                let h = hash(&raw);
+                let name = if let Some(name) = self.cache.get(&h).or_else(|| next.get(&h)) {
+                    name.clone()
+                } else {
+                    let buf = protect::seal(&raw)?;
+                    if buf.len() > 2097152 {
+                        return Err(());
+                    }
+                    let name = id(&buf);
+                    atomic(&root.join(&name), &buf)?;
+                    name
+                };
+                total += fs::metadata(root.join(&name)).map_err(|_| ())?.len();
+                if total > 48 * 1024 * 1024 {
+                    return Err(());
+                }
+                next.insert(h, name.clone());
+                names.push(name);
+            }
+            garbage = std::mem::replace(&mut self.index.blobs, names);
+            self.cache = next;
+        }
+        if let Some(s) = draft {
+            self.index.draft = s;
+        }
+        let bytes = protect::seal(&serde_json::to_vec(&self.index).map_err(|_| ())?)?;
+        atomic(&path, &bytes)?;
+        self.revision = Some(hash(&bytes));
+        for name in garbage {
+            if !self.index.blobs.contains(&name) {
+                let _ = fs::remove_file(root.join(name));
             }
         }
         Ok(())
     }
-    pub(super) fn save(&mut self, history: &[Exchange]) {
-        if self.enabled && !self.failed && self.write(history).is_err() {
+}
+enum Change {
+    Rows(Vec<Row>),
+    Draft(String),
+}
+struct Writer {
+    tx: Option<mpsc::Sender<Change>>,
+    thread: Option<thread::JoinHandle<()>>,
+}
+impl Drop for Writer {
+    fn drop(&mut self) {
+        self.tx.take();
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+}
+#[derive(Default)]
+pub(super) struct Archive {
+    key: String,
+    writer: Option<Writer>,
+    legacy: Option<(PathBuf, String)>,
+    draft: String,
+    pub(super) enabled: bool,
+    pub(super) failed: bool,
+}
+impl Archive {
+    fn start(&mut self, mut disk: Disk) -> Result<(), ()> {
+        let (tx, rx) = mpsc::channel();
+        let thread = thread::Builder::new()
+            .name("cn-history".into())
+            .spawn(move || {
+                while let Ok(first) = rx.recv() {
+                    let mut rows = None;
+                    let mut draft = None;
+                    for change in std::iter::once(first).chain(rx.try_iter()) {
+                        match change {
+                            Change::Rows(r) => rows = Some(r),
+                            Change::Draft(d) => draft = Some(d),
+                        }
+                    }
+                    if disk.commit(rows, draft).is_err() {
+                        break;
+                    }
+                }
+            })
+            .map_err(|_| ())?;
+        self.writer = Some(Writer {
+            tx: Some(tx),
+            thread: Some(thread),
+        });
+        Ok(())
+    }
+    fn send(&mut self, msg: Change) {
+        if self.enabled
+            && !self.failed
+            && self
+                .writer
+                .as_ref()
+                .and_then(|w| w.tx.as_ref())
+                .is_none_or(|s| s.send(msg).is_err())
+        {
             self.failed = true;
         }
     }
-    fn write(&mut self, history: &[Exchange]) -> Result<(), ()> {
-        let path = self.path.as_ref().ok_or(())?;
-        let root = path.parent().ok_or(())?;
-        crate::paths::ensure_private_dir(root).map_err(|_| ())?;
-        let rows = history
-            .iter()
-            .filter_map(|e| e.answer.as_ref().ok().map(|v| (&e.request, v)))
-            .collect::<Vec<_>>();
-        let bytes = protect::seal(&serde_json::to_vec(&rows).map_err(|_| ())?)?;
-        if bytes.len() > 48 * 1024 * 1024 {
-            return Err(());
+    pub(super) fn save(&mut self, history: &[Exchange]) {
+        if self.enabled {
+            self.send(Change::Rows(
+                history
+                    .iter()
+                    .filter_map(|e| Some((e.request.clone(), e.answer.as_ref().ok()?.clone())))
+                    .collect(),
+            ));
         }
-        let mut tmp = tempfile::NamedTempFile::new_in(root).map_err(|_| ())?;
-        std::io::Write::write_all(&mut tmp, &bytes).map_err(|_| ())?;
-        tmp.as_file().sync_all().map_err(|_| ())?;
-        let lock = std::fs::OpenOptions::new()
-            .create(true)
-            .truncate(false)
-            .write(true)
-            .open(path.with_extension("lock"))
-            .map_err(|_| ())?;
-        lock.try_lock().map_err(|_| ())?;
-        let prev = self.read()?.map(|b| <[u8; 32]>::from(Sha256::digest(b)));
-        if prev != self.revision {
-            return Err(());
+    }
+    pub(super) fn checkpoint(&mut self, q: &str) {
+        if self
+            .writer
+            .as_ref()
+            .and_then(|w| w.thread.as_ref())
+            .is_some_and(|t| t.is_finished())
+        {
+            self.failed = true;
         }
-        tmp.persist(path).map_err(|_| ())?;
-        self.revision = Some(Sha256::digest(bytes).into());
-        Ok(())
+        if self.enabled && self.draft != q {
+            self.draft = q.to_owned();
+            self.send(Change::Draft(self.draft.clone()));
+        }
+    }
+}
+impl Chat {
+    pub(super) fn bind(&mut self, binary: &str, store: &str, enabled: bool) {
+        let key = scope(&self.project, store, binary);
+        if self.archive.key == key && self.archive.enabled == enabled {
+            return;
+        }
+        if !self.archive.key.is_empty() {
+            self.stop();
+            self.flow = Default::default();
+            self.history.clear();
+            self.context.clear();
+            self.page = None;
+            self.question.clear();
+            self.confirm_clear = false;
+            self.review = false;
+            self.observed = None;
+        }
+        self.archive = Archive {
+            key: key.clone(),
+            enabled,
+            ..Default::default()
+        };
+        if !enabled {
+            return;
+        }
+        let load = (|| {
+            let base = crate::paths::profile_override()
+                .map(PathBuf::from)
+                .or_else(|| eframe::storage_dir(crate::paths::APP_ID))
+                .ok_or(())?;
+            let path = base.join("chat-v1").join(format!(
+                "{}.json",
+                id(format!("{store}\0{binary}").as_bytes())
+            ));
+            let (disk, rows) = Disk::open(base.join("chat-v4").join(&key), key, binary)?;
+            if disk.revision.is_none() && path.is_file() {
+                self.archive.legacy = Some((path, binary.to_string()));
+            }
+            self.question.clone_from(&disk.index.draft);
+            self.archive.draft.clone_from(&self.question);
+            self.history = rows
+                .into_iter()
+                .map(|(request, s)| Exchange {
+                    request,
+                    answer: Ok(s),
+                })
+                .collect();
+            self.archive.start(disk)
+        })();
+        self.archive.failed = load.is_err();
+    }
+    pub(super) fn legacy_button(&mut self, ui: &mut egui::Ui) {
+        if self.history.is_empty()
+            && self.archive.legacy.is_some()
+            && ui
+                .button(tr("Copy shared v3 history into this project"))
+                .clicked()
+            && let Some((path, binary)) = self.archive.legacy.take()
+        {
+            let data = read(&path, 48 * 1024 * 1024)
+                .ok()
+                .flatten()
+                .and_then(|b| protect::open(&b).ok())
+                .and_then(|b| serde_json::from_slice::<Vec<Row>>(&b).ok())
+                .filter(|r| valid(r, &binary));
+            if let Some(rows) = data {
+                self.history = rows
+                    .into_iter()
+                    .map(|(request, s)| Exchange {
+                        request,
+                        answer: Ok(s),
+                    })
+                    .collect();
+                self.archive.save(&self.history);
+            } else {
+                crate::theme::widgets::flash(ui.ctx(), tr("Cannot read legacy history"));
+            }
+        }
     }
 }
 
 #[test]
 fn archive_is_opt_in_and_detects_stale_writes() {
     let dir = tempfile::tempdir().unwrap();
-    // Match the application: create and verify the owner-only child folder.
-    let path = dir.path().join("chat-v1").join("chat.json");
-    let mut archive = Archive {
-        path: Some(path.clone()),
-        ..Default::default()
-    };
+    let root = dir.path().join("data");
+    let open = || Disk::open(root.clone(), "test".into(), "a").unwrap().0;
+    let mut other = open();
+    let mut archive = Archive::default();
     archive.save(&[]);
-    assert!(!path.exists());
+    assert!(!root.exists());
     archive.enabled = true;
-    archive.save(&[]);
-    assert!(!archive.failed);
-    assert_eq!(
-        protect::open(&std::fs::read(&path).unwrap()).unwrap(),
-        b"[]"
-    );
+    archive.start(open()).unwrap();
+    archive.checkpoint("中文草稿");
     let entry = Exchange {
         request: Request {
             source: Source {
@@ -152,31 +359,27 @@ fn archive_is_opt_in_and_detects_stale_writes() {
                 explicit: true,
                 last_page: 0,
             },
-            provider: Provider::Codex,
             model: String::new(),
-            favorite: false,
+            provider: Provider::Codex,
             context: String::new(),
+            favorite: false,
             mode: Mode::Ask,
             question: "返回值？".into(),
         },
         answer: Ok("七".into()),
     };
     archive.save(&[entry]);
-    let mut recovered = Vec::new();
-    assert!(archive.load("different", &mut recovered).is_err());
-    archive.load("a", &mut recovered).unwrap();
-    assert_eq!(recovered[0].answer.as_deref(), Ok("七"));
-    #[cfg(windows)]
-    {
-        let legacy = serde_json::to_vec(&[(&recovered[0].request, "七")]).unwrap();
-        std::fs::write(&path, &legacy).unwrap();
-        let mut migrated = Vec::new();
-        archive.load("a", &mut migrated).unwrap();
-        assert_eq!(migrated[0].answer.as_deref(), Ok("七"));
-        assert_ne!(std::fs::read(&path).unwrap(), legacy);
-    }
-    std::fs::write(&path, "external").unwrap();
-    archive.save(&[]);
-    assert!(archive.failed);
-    assert_eq!(std::fs::read(&path).unwrap(), b"external");
+    drop(archive);
+    let mut disk = open();
+    assert_eq!(disk.index.draft, "中文草稿");
+    let blobs = disk.index.blobs.clone();
+    assert_eq!(blobs.len(), 1);
+    disk.commit(None, Some("草稿2".into())).unwrap();
+    assert_eq!(blobs, open().index.blobs);
+    assert!(other.commit(None, None).is_err());
+    assert!(Disk::open(root.clone(), "test".into(), "different").is_err());
+    assert!(Disk::open(root.clone(), "other".into(), "a").is_err());
+    assert_ne!(scope("1", "store", "a"), scope("2", "store", "a"));
+    disk.commit(Some(vec![]), None).unwrap();
+    assert!(!root.join(&blobs[0]).exists());
 }

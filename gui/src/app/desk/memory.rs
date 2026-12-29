@@ -32,22 +32,47 @@ impl Document {
             .ok()?;
         Self::from_bytes(path.file_name()?.to_string_lossy().into_owned(), bytes)
     }
-    fn results<'a>(&'a self, q: &'a str) -> impl Iterator<Item = String> + 'a {
-        self.body
-            .lines()
-            .enumerate()
-            .filter(move |(_, s)| {
-                let line = s.to_lowercase();
-                !s.trim().is_empty() && q.split_whitespace().all(|w| line.contains(w))
-            })
-            .map(|(i, s)| {
-                format!(
-                    "[{} L{}] {}",
-                    self.name,
-                    i + 1,
-                    s.chars().take(800).collect::<String>()
-                )
-            })
+}
+
+#[derive(Default)]
+pub(super) struct Search {
+    pending: Option<std::sync::mpsc::Receiver<crate::tab::KnowledgeIndex>>,
+    last: Option<String>,
+    results: Vec<Vec<String>>,
+}
+impl Desk {
+    pub(super) fn refresh_search(&mut self, ctx: &egui::Context) {
+        let docs = &self.data.projects[self.data.selected].docs;
+        if docs.is_empty() || self.tools.index.is_some() {
+            return;
+        }
+        if let Some(rx) = &self.library.pending {
+            match rx.try_recv() {
+                Ok(index) => {
+                    self.tools.index = Some(std::sync::Arc::new(index));
+                    self.library.pending = None;
+                }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    self.library.pending = None;
+                    self.status = tr("Index unavailable").into();
+                }
+                Err(_) => {}
+            }
+        } else if self.page == 6 && self.visible {
+            let data = docs
+                .iter()
+                .map(|d| (d.name.clone(), d.body.clone()))
+                .collect();
+            let (tx, rx) = std::sync::mpsc::channel();
+            let repaint = ctx.clone();
+            self.library.pending = Some(rx);
+            let _ = std::thread::Builder::new()
+                .name("cn-docs".into())
+                .spawn(move || {
+                    let _ = tx.send(crate::tab::KnowledgeIndex::build(data));
+                    repaint.request_repaint();
+                });
+        }
     }
 }
 impl Project {
@@ -80,6 +105,7 @@ impl Project {
 }
 impl Desk {
     pub(super) fn memory(&mut self, ui: &mut Ui) {
+        self.refresh_search(ui.ctx());
         let project = &mut self.data.projects[self.data.selected];
         ui.label(text::header(tr("Project background")));
         ui.label(tr(
@@ -110,6 +136,8 @@ impl Desk {
                     && !project.docs.iter().any(|d| d.name == doc.name)
                 {
                     project.docs.push(doc);
+                    self.library = Default::default();
+                    self.tools.index = None;
                     self.status.clear();
                 } else {
                     self.status =
@@ -124,6 +152,16 @@ impl Desk {
                 .desired_width(f32::INFINITY),
         );
         let q = self.query.trim().to_lowercase();
+        if let Some(index) = &self.tools.index {
+            if self.library.last.as_ref() != Some(&q) {
+                self.library.results = index.search(&q);
+                self.library.last = Some(q);
+            }
+        } else if !project.docs.is_empty() {
+            ui.spinner();
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_millis(100));
+        }
         let mut remove = None;
         for (i, doc) in project.docs.iter().enumerate() {
             ui.push_id(i, |ui| {
@@ -133,8 +171,7 @@ impl Desk {
                         remove = Some(i);
                     }
                 });
-                let limit = if q.is_empty() { 2 } else { 12 };
-                for line in doc.results(&q).take(limit) {
+                for line in self.library.results.get(i).into_iter().flatten() {
                     ui.horizontal_wrapped(|ui| {
                         if ui.small_button(tr("Add excerpt")).clicked() {
                             let a = &mut self.tools.attachment;
@@ -144,13 +181,15 @@ impl Desk {
                                 .take(4000)
                                 .collect();
                         }
-                        ui.add(egui::Label::new(&line).wrap().selectable(true));
+                        ui.add(egui::Label::new(line).wrap().selectable(true));
                     });
                 }
             });
         }
         if let Some(i) = remove {
             project.docs.remove(i);
+            self.library = Default::default();
+            self.tools.index = None;
             self.tools.attachment.clear();
         }
         widgets::rule(ui);
@@ -175,7 +214,7 @@ fn library_validates_and_cites_source_lines() {
     let doc =
         Document::from_bytes("doc.md".into(), "\u{feff}data\n规格 API".as_bytes().into()).unwrap();
     assert_eq!(
-        doc.results("api 规格").next().unwrap(),
+        crate::tab::KnowledgeIndex::build(vec![(doc.name, doc.body)]).search("api 规格")[0][0],
         "[doc.md L2] 规格 API"
     );
     assert!(Document::from_bytes("x".into(), vec![0]).is_none());

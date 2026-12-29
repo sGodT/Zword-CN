@@ -188,7 +188,7 @@ impl ZwordApp {
             egui::Layout::left_to_right(egui::Align::Center),
             |ui| {
                 ui.spacing_mut().item_spacing.x = gap;
-                for (page, label) in [(0, "Project workspace"), (2, "Connection check")] {
+                for (page, label) in [(8, "Dashboard"), (0, "Project workspace")] {
                     let button =
                         egui::Button::new(text::ui(crate::i18n::tr(label))).corner_radius(5.);
                     let response = ui.add_sized([(width - gap) * 0.5, 30.], button);
@@ -656,6 +656,13 @@ fn paint_drop_overlay(painter: &egui::Painter, rect: egui::Rect, files: usize) {
 }
 
 impl eframe::App for ZwordApp {
+    fn auto_save_interval(&self) -> Duration {
+        if self.desk.visible {
+            Duration::from_secs(10)
+        } else {
+            Duration::from_secs(30)
+        }
+    }
     #[cfg(feature = "qa")]
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         // A covered window gets no egui pass, and a script's input and

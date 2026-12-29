@@ -61,7 +61,7 @@ impl Tab {
             ui.push_id(("codex_chat", uid), |ui| {
                 ui.set_min_height(ui.available_height());
                 ui.spacing_mut().item_spacing.y = tokens::S3;
-                if ui.available_height() < 565.
+                if ui.available_height() < 640.
                     || (!self.codex.context.is_empty()
                         || self.codex.review
                         || self.codex.page.is_some())
@@ -73,7 +73,7 @@ impl Tab {
                             ui.set_width(ui.available_width());
                             ui.set_max_height(
                                 if self.codex.context.is_empty() && !self.codex.review {
-                                    635.
+                                    705.
                                 } else {
                                     780.
                                 },
@@ -95,24 +95,46 @@ impl Tab {
                 .show(ui.ctx(), &mut content)
                 .map(|r| r.response.rect)
         } else {
-            let panel = if dock == studio::Dock::Left {
-                egui::Panel::left("zword-cn.codex.left")
+            if matches!(dock, studio::Dock::Top | studio::Dock::Bottom) {
+                let panel = if dock == studio::Dock::Top {
+                    egui::Panel::top("cn.ai.top")
+                } else {
+                    egui::Panel::bottom("cn.ai.bottom")
+                };
+                Some(
+                    panel
+                        .resizable(true)
+                        .min_size(125.)
+                        .default_size(315.)
+                        .max_size((ui.available_height() * 0.53).max(125.))
+                        .show(ui, &mut content)
+                        .response
+                        .rect,
+                )
             } else {
-                egui::Panel::right("zword-cn.codex")
-            };
-            Some(
-                panel
-                    .resizable(true)
-                    .min_size(300.0)
-                    .max_size(max)
-                    .default_size(378.0_f32.min(max))
-                    .frame(Frame::NONE.fill(DARK.bg_panel).inner_margin(tokens::S5))
-                    .show(ui, &mut content)
-                    .response
-                    .rect,
-            )
+                let panel = if dock == studio::Dock::Left {
+                    egui::Panel::left("zword-cn.codex.left")
+                } else {
+                    egui::Panel::right("zword-cn.codex")
+                };
+                Some(
+                    panel
+                        .resizable(true)
+                        .min_size(300.0)
+                        .max_size(max)
+                        .default_size(378.0_f32.min(max))
+                        .frame(Frame::NONE.fill(DARK.bg_panel).inner_margin(tokens::S5))
+                        .show(ui, &mut content)
+                        .response
+                        .rect,
+                )
+            }
         };
         self.codex.rect = rect;
+        if self.codex.visible {
+            self.workflow_window(ui.ctx(), source, &mut insert);
+        }
+        self.codex.archive.checkpoint(&self.codex.question);
         if let Some((src, name)) = self.codex.studio.rename.take()
             && editable
             && self.codex_source().as_ref() == Some(&src)
@@ -154,16 +176,13 @@ impl Chat {
                         .sense(egui::Sense::drag()),
                 )
                 .on_hover_text(tr("Drag to an edge to dock or to the center to float."));
-            if grip.drag_stopped()
-                && let Some(pos) = ui.ctx().pointer_latest_pos()
-            {
-                let r = ui.ctx().content_rect();
-                tools.dock = if pos.x < r.left() + r.width() * 0.25 {
-                    studio::Dock::Left
-                } else if pos.x > r.right() - r.width() * 0.25 {
-                    studio::Dock::Right
-                } else {
-                    studio::Dock::Floating
+            if grip.drag_stopped() && ui.ctx().pointer_latest_pos().is_some() {
+                tools.dock = match crate::pane_layout::drop_edge(ui.ctx()) {
+                    Some(0) => studio::Dock::Left,
+                    Some(1) => studio::Dock::Right,
+                    Some(3) => studio::Dock::Top,
+                    Some(4) => studio::Dock::Bottom,
+                    _ => studio::Dock::Floating,
                 };
             }
             ui.menu_button(tr("Model"), |ui| {
@@ -206,6 +225,7 @@ impl Chat {
                     }
                 });
                 widgets::rule(ui);
+                tools.models(ui, self);
                 self.review_controls(ui);
                 tools.dock_buttons(ui);
             });
@@ -271,11 +291,13 @@ impl Chat {
                 self.due = None;
                 ui.ctx().request_repaint();
             }
-            tools.templates(ui, &mut self.question, &mut self.focus);
+            tools.templates(ui, &mut self.question, &mut self.focus, source);
+            self.workflow_button(ui);
             ui.toggle_value(&mut self.studio.browsing, tr("Chat tools"));
         });
         if self.studio.browsing {
             self.filters(ui, source);
+            self.legacy_button(ui);
         }
         let ready = self.ready();
         if self.offline {
@@ -291,8 +313,23 @@ impl Chat {
                 ))
                 .color(DARK.observed),
             );
+            if self.flow.synthesize {
+                ui.label(tr("Review both answers"));
+            }
             if !ready {
                 ui.label(tr("Select two distinct models."));
+            }
+        }
+        if !tools.private
+            && let (Some(index), Some(s)) = (&tools.index, source)
+            && self.context.is_empty()
+            && ui.small_button(tr("Retrieve local references")).clicked()
+        {
+            self.context = index.retrieve(&self.question, &s.code);
+            self.auto = false;
+            self.due = None;
+            if self.context.is_empty() {
+                widgets::flash(ui.ctx(), tr("No local references found"));
             }
         }
         if !tools.attachment.is_empty()
@@ -540,6 +577,10 @@ impl Chat {
             self.context.clear();
         }
         if self.review {
+            ui.checkbox(
+                &mut self.flow.synthesize,
+                tr("Third request to primary model with both answers"),
+            );
             ui.add(
                 Label::new(tr(
                     "Send the same excerpt to both models without previous turns.",

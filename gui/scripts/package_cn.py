@@ -11,7 +11,7 @@ from urllib.request import urlopen
 from io import BytesIO
 
 ROOT = Path(__file__).resolve().parents[2]
-VERSION = "3.0.0"
+VERSION = "4.0.0"
 ENGINE_URL = "https://github.com/sai2fast/zword/releases/download/v0.2.5/zword-v0.2.5-x86_64-pc-windows-msvc.zip"
 ENGINE_ZIP = "4e2518cd4dcf91865cba6732dd13a2447f99c79b7c43e81b143d1ae109327eb6"
 HASHES = {
@@ -105,7 +105,7 @@ def main():
                             f"/out:{dest}", str(ROOT / "gui/scripts/Setup.cs")], check=True)
         from sign_windows import sign as sign_windows
         sign_windows(dest)
-        check = subprocess.run([str(dest.resolve()), "--check-only"], capture_output=True, timeout=120)
+        check = subprocess.run([str(dest.resolve()), "--check-only"], capture_output=True, timeout=210)
         if check.returncode:
             raise ValueError(f"Setup verification failed: {check.stderr[:1024]!r}")
         sums += f"{digest(dest.read_bytes())}  {dest.name}\n"

@@ -147,7 +147,7 @@ impl Desk {
                         .color(DARK.observed),
                 );
                 ui.add(
-                    egui::TextEdit::singleline(&mut self.category)
+                    egui::TextEdit::singleline(&mut project.category)
                         .hint_text(tr("Category"))
                         .char_limit(32)
                         .desired_width(120.),
@@ -162,17 +162,17 @@ impl Desk {
                 if let Some(body) = tab.project_comment()
                     && ui.button(tr("Append function comment")).clicked()
                 {
-                    if !self.draft.is_empty() {
-                        self.draft.push('\n');
+                    if !project.draft.is_empty() {
+                        project.draft.push('\n');
                     }
-                    self.draft.extend(
+                    project.draft.extend(
                         body.chars()
-                            .take(4000usize.saturating_sub(self.draft.chars().count())),
+                            .take(4000usize.saturating_sub(project.draft.chars().count())),
                     );
                 }
             });
             ui.add(
-                egui::TextEdit::multiline(&mut self.draft)
+                egui::TextEdit::multiline(&mut project.draft)
                     .desired_width(f32::INFINITY)
                     .char_limit(4000)
                     .desired_rows(2)
@@ -180,7 +180,7 @@ impl Desk {
             );
             if ui
                 .add_enabled(
-                    !self.draft.trim().is_empty(),
+                    !project.draft.trim().is_empty(),
                     egui::Button::new(tr("Save note")),
                 )
                 .clicked()
@@ -197,9 +197,9 @@ impl Desk {
                         binary: binary.into(),
                         address,
                         label,
-                        category: self.category.trim().into(),
+                        category: project.category.trim().into(),
                         color: self.color,
-                        body: std::mem::take(&mut self.draft),
+                        body: std::mem::take(&mut project.draft),
                         previous: vec![],
                     },
                 );
@@ -324,7 +324,12 @@ impl Desk {
             );
         });
         ui.checkbox(&mut self.tools.offline, tr("Local models only"));
+        self.updates.verify(ui);
         if !self.tools.offline {
+            ui.checkbox(
+                &mut self.workspace.automatic,
+                tr("Check GitHub once at startup"),
+            );
             self.updates.show(ui);
         }
         if ui.button(tr("Run checks")).clicked() || self.checks.is_empty() {
