@@ -293,6 +293,16 @@ fn package(dest: &Path) -> Result<()> {
     if !status.success() {
         return Err("Failed to remove the Windows GNU symbol table.".into());
     }
+    if (std::env::var_os("ZWORD_CN_SIGN_CERT").is_some()
+        || std::env::var_os("ZWORD_CN_REQUIRE_SIGNATURE").is_some())
+        && !Command::new("python")
+            .arg(gui.join("scripts/sign_windows.py"))
+            .arg(&packaged)
+            .status()?
+            .success()
+    {
+        return Err("GUI code signing failed.".into());
+    }
     let bytes = fs::read(packaged)?;
     verify_release::check(&bytes)?;
     let digest = format!("{:x}", Sha256::digest(&bytes));

@@ -55,7 +55,21 @@ fn markdown(s: &str) -> String {
 
 impl Desk {
     pub(super) fn report(&mut self, ui: &mut Ui) {
-        let s = summary(&self.data.projects[self.data.selected]);
+        ui.checkbox(&mut self.verified_only, tr("Verified findings only"));
+        let p = &self.data.projects[self.data.selected];
+        let s = if self.verified_only {
+            let approved = p.verified();
+            format!(
+                "{}\n{} · {} / {}\n\n{}",
+                tr("Verified findings only"),
+                tr("Verified"),
+                approved.notes.len(),
+                p.notes.len(),
+                summary(&approved)
+            )
+        } else {
+            summary(p)
+        };
         ui.label(text::caption(tr(
             "Preview includes file names and current notes. Check the text before sharing.",
         )));
@@ -105,6 +119,7 @@ fn exported_text_keeps_markup_inert_and_omits_directories() {
         name: "<script>alert('x')</script>".into(),
         files: vec![PathBuf::from("secret/demo.o")],
         notes: vec![],
+        ..Default::default()
     };
     let s = summary(&project);
     assert!(!s.contains("secret"));

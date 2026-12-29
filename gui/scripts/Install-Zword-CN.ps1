@@ -3,7 +3,7 @@
 [CmdletBinding()]
 param([switch]$NoShortcuts, [switch]$CheckOnly)
 $ErrorActionPreference = 'Stop'
-$version = '2.0.0'
+$version = '3.0.0'
 $programs = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Programs'
 $current = Join-Path $programs 'Zword-CN'
 $exe = Join-Path $current 'zword-gui.exe'

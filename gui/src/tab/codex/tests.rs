@@ -69,6 +69,7 @@ fn whole_function_favorites_and_providers_stay_separate() {
         question: "中文".into(),
         source: src.clone(),
         favorite: true,
+        context: String::new(),
     };
     tab.codex.finish(row.clone(), Ok("private answer".into()));
     row.provider = Provider::Ollama;
@@ -78,11 +79,36 @@ fn whole_function_favorites_and_providers_stay_separate() {
     for _ in 0..HISTORY_LIMIT {
         tab.codex.finish(row.clone(), Ok("model reply".into()));
     }
+    assert_eq!(tab.codex.history.len(), HISTORY_LIMIT + 1);
     assert!(tab.codex.history[0].request.favorite);
     tab.codex.studio.favorites = true;
     tab.codex.studio.filter = "private".into();
     assert!(tab.codex.matches(&tab.codex.history[0], Some(&src)));
     assert!(!tab.codex.matches(&tab.codex.history[1], Some(&src)));
+    tab.codex.clear();
+    assert_eq!(tab.codex.history.len(), 1);
+    assert!(tab.codex.history[0].request.favorite);
+}
+
+#[test]
+fn offline_blocks_every_cloud_route_and_duplicate_reviews() {
+    let mut tab = fixture();
+    let mut tools = Toolkit::default();
+    tools.offline = true;
+    tab.sync_policy(&tools);
+    let chat = &mut tab.codex;
+    chat.studio.model = "local".into();
+    assert!(chat.ready());
+    chat.review = true;
+    chat.second_model = "local".into();
+    chat.reviewer = chat.studio.provider;
+    assert!(!chat.ready());
+    chat.reviewer = Provider::LmStudio;
+    assert!(chat.ready());
+    for p in [Provider::Codex, Provider::OpenAI, Provider::DeepSeek] {
+        chat.reviewer = p;
+        assert!(!chat.ready());
+    }
 }
 
 #[test]
@@ -178,6 +204,7 @@ fn prompt_quotes_untrusted_code_and_restricts_followups_to_the_same_selection() 
         provider: Provider::Codex,
         model: String::new(),
         favorite: false,
+        context: String::new(),
         mode: Mode::Ask,
         source: source.clone(),
         question: "它做什么？".into(),

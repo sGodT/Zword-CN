@@ -23,6 +23,9 @@ impl Chat {
             let changed_file = self.archive.key.as_ref() != Some(&key);
             self.stop();
             self.history.clear();
+            self.context.clear();
+            self.page = None;
+            self.review = false;
             self.observed = None;
             if changed_file {
                 self.question.clear();
@@ -50,7 +53,7 @@ impl Archive {
         let path = self.path.as_ref().ok_or(())?;
         match std::fs::metadata(path) {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Ok(meta) if meta.len() <= 4 * 1024 * 1024 => {
+            Ok(meta) if meta.len() <= 48 * 1024 * 1024 => {
                 std::fs::read(path).map(Some).map_err(|_| ())
             }
             _ => Err(()),
@@ -60,7 +63,8 @@ impl Archive {
         if let Some(bytes) = self.read()? {
             let rows: Vec<(Request, String)> =
                 serde_json::from_slice(&protect::open(&bytes)?).map_err(|_| ())?;
-            if rows.len() > HISTORY_LIMIT
+            if rows.len() > HISTORY_LIMIT * 2
+                || rows.iter().filter(|(r, _)| r.favorite).count() > HISTORY_LIMIT
                 || rows
                     .iter()
                     .any(|(r, _)| r.source.binary != binary || r.source.code.len() > CODE_LIMIT)
@@ -95,7 +99,7 @@ impl Archive {
             .filter_map(|e| e.answer.as_ref().ok().map(|v| (&e.request, v)))
             .collect::<Vec<_>>();
         let bytes = protect::seal(&serde_json::to_vec(&rows).map_err(|_| ())?)?;
-        if bytes.len() > 4 * 1024 * 1024 {
+        if bytes.len() > 48 * 1024 * 1024 {
             return Err(());
         }
         let mut tmp = tempfile::NamedTempFile::new_in(root).map_err(|_| ())?;
@@ -146,10 +150,12 @@ fn archive_is_opt_in_and_detects_stale_writes() {
                 code: "return 7;".into(),
                 clipped: false,
                 explicit: true,
+                last_page: 0,
             },
             provider: Provider::Codex,
             model: String::new(),
             favorite: false,
+            context: String::new(),
             mode: Mode::Ask,
             question: "返回值？".into(),
         },

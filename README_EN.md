@@ -2,11 +2,19 @@
 
 [简体中文](README.md) · [Upstream README](README.upstream.md) · [Source and notices](docs/zh-CN/UPSTREAM.md)
 
-Zword-CN is an independent community edition of [sai2fast/zword](https://github.com/sai2fast/zword) v0.2.5. Version 2.0.0 focuses on the Windows x64 desktop. The CLI, engine and MCP protocol retain the upstream version.
+Zword-CN is an independent community edition of [sai2fast/zword](https://github.com/sai2fast/zword) v0.2.5. Version 3.0.0 focuses on the Windows x64 desktop. The CLI, engine and MCP protocol retain the upstream version.
 
 ![Zword-CN showing the same function with English controls and a Chinese filename](docs/zh-CN/en-main.png)
 
 ## Desktop workspace
+
+Version 3 combines the 2.1 and 2.5 milestones. Use the navigation rail on wide screens and the task center to check open documents, model activity and Windows GUI memory usage. Workspace layout controls docking, separate graph, agents and log windows, and five remappable shortcuts. Ctrl + Alt + F1 opens Projects by default.
+
+**Try it with a sample you own.** Select a function and open Code assistant. Test a connection with a fixed message, preview a segment of up to 6,000 UTF-8 bytes and ask a question. For a second opinion, explicitly select two different models. Both receive the same excerpt without earlier turns. Each response retains a source snapshot. Ordinary history and favorites each hold 128 entries.
+
+**Project memory** stores background notes and imported UTF-8 documents as local plain text. Search by words, prepare an excerpt, then attach it to one question. Review notes and export verified findings as Markdown, HTML or PDF. Local models only limits the panel to the two loopback routes and hides update checks. A local model server must be configured separately.
+
+[Report a problem](https://github.com/sGodT/Zword-CN/issues/new/choose) with reproduction steps and a redacted screenshot. Keep file paths, sample data, credentials and chat text out of public reports.
 
 The workspace toolbar opens a navigable call map, control flow, search, notes and a function index comparison across up to eight tabs. Names, addresses and lengths are based on loaded rows. A missing row can reflect an incomplete index. Use the detailed pair view for a closer comparison.
 

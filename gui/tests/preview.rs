@@ -3,7 +3,7 @@ use zword_gui::paths::TITLE;
 
 #[test]
 fn preview_identity_and_user_instructions_match_the_release() {
-    assert_eq!(TITLE, "Zword-CN 2.0.0 (Zword 0.2.5)");
+    assert_eq!(TITLE, "Zword-CN 3.0.0 (Zword 0.2.5)");
     let version = env!("CARGO_PKG_VERSION");
     assert!(
         include_str!("../scripts/Setup.cs").contains(&format!("Zword-CN-v{version}-windows-x64"))

@@ -47,7 +47,7 @@ fn transform(input: &[u8], seal: bool) -> Result<Vec<u8>, ()> {
         if out.pbData.is_null() {
             return Err(());
         }
-        let result = if ok != 0 && out.cbData <= 4 * 1024 * 1024 {
+        let result = if ok != 0 && out.cbData <= 48 * 1024 * 1024 {
             Ok(std::slice::from_raw_parts(out.pbData, out.cbData as usize).to_vec())
         } else {
             Err(())

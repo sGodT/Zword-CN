@@ -5,8 +5,10 @@ use crate::i18n::tr;
 use crate::theme::{DARK, text, widgets};
 mod compare;
 mod controls;
+mod memory;
 mod report;
 mod updates;
+mod workspace;
 
 const KEY: &str = "zword-cn.projects.v1";
 #[derive(Default, Clone, Serialize, Deserialize)]
@@ -20,6 +22,10 @@ struct Project {
     name: String,
     files: Vec<PathBuf>,
     notes: Vec<Note>,
+    #[serde(default)]
+    background: String,
+    #[serde(default)]
+    docs: Vec<memory::Document>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -38,6 +44,9 @@ impl Note {
     fn edit(&mut self, new: &str) {
         if new.trim().is_empty() || self.body == new {
             return;
+        }
+        if self.color == 1 {
+            self.color = 2;
         }
         if self.previous.len() >= 10 {
             self.previous.remove(0);
@@ -99,6 +108,9 @@ pub(super) struct Desk {
     page: usize,
     name: String,
     search: String,
+    query: String,
+    workspace: workspace::Workspace,
+    verified_only: bool,
     category: String,
     draft: String,
     edit: Option<(usize, String)>,
@@ -109,11 +121,13 @@ pub(super) struct Desk {
 
 impl Desk {
     pub(super) fn restore(&mut self, storage: &dyn eframe::Storage) {
+        self.workspace = eframe::get_value(storage, "cn.layout.v3").unwrap_or_default();
         self.data = eframe::get_value(storage, KEY).unwrap_or_default();
         self.tools = eframe::get_value(storage, "cn.tools.v2").unwrap_or_default();
         self.data.repair();
     }
     pub(super) fn save(&self, storage: &mut dyn eframe::Storage) {
+        eframe::set_value(storage, "cn.layout.v3", &self.workspace);
         eframe::set_value(storage, "cn.tools.v2", &self.tools);
         eframe::set_value(storage, KEY, &self.data)
     }
@@ -156,6 +170,8 @@ impl Desk {
         self.status = tr("Reply added to project notes.").to_owned();
     }
     fn switch(&mut self) {
+        self.tools.attachment.clear();
+        self.query.clear();
         self.removed = None;
         self.edit = None;
         self.search.clear();
@@ -169,6 +185,7 @@ enum Action {
     Open(Vec<PathBuf>),
     Go(String, u64),
     Command(Command),
+    Window(Command),
     Settings,
 }
 
@@ -193,7 +210,7 @@ fn workspace_renders_in_all_schemes_at_narrow_widths() {
             text::caption("Caption").color_override(),
             Some(scheme.colors().text_muted)
         );
-        for page in 0..6 {
+        for page in 0..8 {
             app.desk.open(page);
             let mut output = ctx.run_ui(
                 egui::RawInput {
@@ -222,6 +239,14 @@ impl ZwordApp {
         self.desk.data.repair();
         let d = &mut self.desk;
         let project = &d.data.projects[d.data.selected];
+        d.tools.project.clone_from(&project.name);
+        if self.settings.private_session {
+            d.tools.attachment.clear();
+        }
+        for tab in &mut self.tabs {
+            tab.sync_policy(&d.tools);
+            tab.collect_assistant();
+        }
         let title = project.name.clone();
         let count = project.notes.len();
         let mut action = None;
@@ -280,8 +305,12 @@ impl ZwordApp {
                     if ui.button(tr("Export report")).clicked() {
                         d.open(3);
                     }
-                    if ui.button(tr("Extensions")).clicked() {
-                        d.open(5);
+                    if ui.button(tr("Project memory")).clicked() {
+                        d.open(6);
+                    }
+                    ui.toggle_value(&mut d.workspace.tasks, tr("Task center"));
+                    if ui.button(tr("Workspace layout")).clicked() {
+                        d.open(7);
                     }
                     widgets::vrule(ui);
                     if ui
@@ -346,6 +375,8 @@ impl ZwordApp {
                         "Export report",
                         "Compare files",
                         "Extensions",
+                        "Project memory",
+                        "Workspace layout",
                     ]
                     .into_iter()
                     .enumerate()
@@ -361,7 +392,7 @@ impl ZwordApp {
                     .max_height((ctx.content_rect().height() - 195.).clamp(110., 475.))
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());
-                        if !matches!(d.page, 2 | 4 | 5) {
+                        if !matches!(d.page, 2 | 4 | 5 | 7) {
                             let old = d.data.selected;
                             ui.horizontal_wrapped(|ui| {
                                 for (idx, project) in d.data.projects.iter().enumerate() {
@@ -378,6 +409,8 @@ impl ZwordApp {
                             2 => d.diagnostics(ui, tab, &self.settings, &self.options, &mut action),
                             4 => d.comparison.show(ui, &self.tabs, self.active, &mut action),
                             5 => d.tools.manage(ui),
+                            6 => d.memory(ui),
+                            7 => d.layout_controls(ui, &mut action),
                             _ => d.report(ui),
                         }
                     });
@@ -401,6 +434,7 @@ impl ZwordApp {
                     t.run_command(ctx, cmd);
                 }
             }
+            Some(Action::Window(cmd)) => self.dispatch(ctx, cmd),
             Some(Action::Settings) => self.show_settings = true,
             None => {}
         }

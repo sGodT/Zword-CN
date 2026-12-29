@@ -9,9 +9,16 @@ use serde::{Deserialize, Serialize};
 #[serde(default)]
 pub(crate) struct Toolkit {
     pub(crate) dock: Dock,
+    pub(crate) offline: bool,
+    #[serde(skip)]
+    pub(crate) project: String,
+    #[serde(skip)]
+    pub(crate) attachment: String,
     prompts: Vec<Template>,
     #[serde(skip)]
     title: String,
+    #[serde(skip)]
+    query: String,
     #[serde(skip)]
     content: String,
     #[serde(skip)]
@@ -35,12 +42,22 @@ struct Template {
     enabled: bool,
 }
 
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Pack {
+    version: u32,
+    templates: Vec<Template>,
+}
 impl Toolkit {
     fn import(&mut self, input: &[u8]) -> Result<(), ()> {
         if input.len() > 131072 {
             return Err(());
         }
-        let mut templates: Vec<Template> = serde_json::from_slice(input).map_err(|_| ())?;
+        let mut templates: Vec<Template> = match serde_json::from_slice::<Pack>(input) {
+            Ok(pack) if pack.version == 1 => pack.templates,
+            Ok(_) => return Err(()),
+            Err(_) => serde_json::from_slice(input).map_err(|_| ())?,
+        };
         if templates.is_empty() || self.prompts.len() + templates.len() > 32 {
             return Err(());
         }
@@ -133,7 +150,11 @@ impl Toolkit {
             {
                 self.error = std::fs::write(
                     path,
-                    serde_json::to_vec_pretty(&self.prompts).unwrap_or_default(),
+                    serde_json::to_vec_pretty(&Pack {
+                        version: 1,
+                        templates: self.prompts.clone(),
+                    })
+                    .unwrap_or_default(),
                 )
                 .is_err();
             }
@@ -147,9 +168,27 @@ impl Toolkit {
             );
         }
         let mut remove = None;
+        let mut up = None;
+        ui.horizontal_wrapped(|ui| {
+            ui.add(TextEdit::singleline(&mut self.query).hint_text(tr("Find extensions")));
+            if ui.button(tr("Disable all")).clicked() {
+                for p in &mut self.prompts {
+                    p.enabled = false;
+                }
+            }
+        });
         for (i, p) in self.prompts.iter_mut().enumerate() {
+            if !format!("{} {}", p.name, p.prompt)
+                .to_lowercase()
+                .contains(&self.query.to_lowercase())
+            {
+                continue;
+            }
             ui.horizontal_wrapped(|ui| {
                 ui.checkbox(&mut p.enabled, &p.name);
+                if i > 0 && ui.small_button(tr("Move up")).clicked() {
+                    up = Some(i);
+                }
                 if ui.small_button(tr("Copy template")).clicked() {
                     self.title.clone_from(&p.name);
                     self.content.clone_from(&p.prompt);
@@ -158,13 +197,24 @@ impl Toolkit {
                     remove = Some(i)
                 }
             });
-            ui.add(Label::new(text::ui(&p.prompt)).wrap());
+            ui.collapsing(format!("{} · {}", tr("Edit"), p.name), |ui| {
+                ui.add(
+                    TextEdit::multiline(&mut p.prompt)
+                        .desired_width(f32::INFINITY)
+                        .char_limit(1600),
+                );
+                if p.prompt.trim().is_empty() {
+                    p.enabled = false;
+                }
+            });
         }
         if let Some(i) = remove {
             self.prompts.remove(i);
+        } else if let Some(i) = up {
+            self.prompts.swap(i, i - 1);
         }
     }
-    pub(super) fn dock_buttons(&mut self, ui: &mut Ui) {
+    pub(crate) fn dock_buttons(&mut self, ui: &mut Ui) {
         ui.horizontal_wrapped(|ui| {
             for (d, name) in [
                 (Dock::Left, "Dock left"),
@@ -396,6 +446,17 @@ fn templates_are_bounded_disabled_and_atomic() {
             .is_err()
     );
     assert_eq!(tools.prompts.len(), 1);
+    assert!(
+        tools
+            .import(br#"{"version":1,"templates":[{"name":"doc","prompt":"test","enabled":true}]}"#)
+            .is_ok()
+    );
+    assert!(!tools.prompts[1].enabled);
+    assert!(
+        tools
+            .import(br#"{"version":2,"templates":[{"name":"x","prompt":"test"}]}"#)
+            .is_err()
+    );
 }
 #[test]
 fn only_literal_addresses_and_identifiers_are_actions() {

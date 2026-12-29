@@ -52,6 +52,24 @@ fn keys(tabs: &[Tab]) -> Vec<(u64, u64, u64, usize)> {
         })
         .collect()
 }
+fn identity(shown: &str, address: u64) -> String {
+    if shown.is_empty() {
+        format!("@{address:#x}")
+    } else {
+        shown.to_owned()
+    }
+}
+
+#[test]
+fn long_symbol_suffixes_are_significant() {
+    let prefix = "ns".repeat(120);
+    assert_ne!(
+        identity(&(prefix.clone() + "A"), 1),
+        identity(&(prefix + "B"), 1)
+    );
+    assert_ne!(identity("", 1), identity("", 2));
+}
+
 fn snapshot(tabs: &[Tab], query: &str, only_diff: bool) -> Snapshot {
     let columns: Vec<_> = tabs
         .iter()
@@ -80,11 +98,7 @@ fn snapshot(tabs: &[Tab], query: &str, only_diff: bool) -> Snapshot {
             || !b.partial_reasons.is_empty();
         for (index, r) in b.functions.iter().take(25000).enumerate() {
             let shown = b.shown_name(index);
-            let label = if shown.is_empty() {
-                format!("@{:#x}", r.address)
-            } else {
-                shown.chars().take(180).collect()
-            };
+            let label = identity(shown, r.address);
             if !query.is_empty()
                 && !label.to_lowercase().contains(&query)
                 && !format!("{:#x}", r.address).contains(&query)

@@ -250,6 +250,17 @@ impl Message {
     }
 }
 
+#[test]
+#[ignore = "Requires an authorized local Codex session"]
+fn live_codex_connection() {
+    let a = run(
+        "Connectivity test. Reply exactly ZWORD_READY.",
+        &AtomicBool::new(false),
+        |_| {},
+    )
+    .unwrap();
+    assert!(a.trim().contains("ZWORD_READY"));
+}
 fn run(prompt: &str, cancel: &AtomicBool, preview: impl Fn(&str)) -> Answer {
     let exe = locate().ok_or(Failure::Missing)?;
     let dir = tempfile::Builder::new()

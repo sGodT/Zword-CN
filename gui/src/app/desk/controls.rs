@@ -235,14 +235,14 @@ impl Desk {
                     ui.label(
                         text::header(format!("{}   {:#x}", n.file, n.address)).color(DARK.observed),
                     );
-                    let i = n.color.min(3);
+                    let tone = n.color.min(3);
                     ui.label(
                         text::caption(format!(
                             "{}  {}",
-                            tr(["General", "Verified", "Review", "Question"][i]),
+                            tr(["General", "Verified", "Review", "Question"][tone]),
                             n.category
                         ))
-                        .color([DARK.observed, DARK.ok, DARK.warn, DARK.text_strong][i]),
+                        .color([DARK.observed, DARK.ok, DARK.warn, DARK.text_strong][tone]),
                     );
                     if ui
                         .add_enabled(
@@ -252,6 +252,9 @@ impl Desk {
                         .clicked()
                     {
                         *action = Some(Action::Go(n.binary.clone(), n.address));
+                    }
+                    if ui.selectable_label(n.color == 1, tr("Verified")).clicked() {
+                        n.color = if n.color == 1 { 2 } else { 1 };
                     }
                     if ui.button(tr("Edit")).clicked() {
                         self.edit = Some((i, n.body.clone()));
@@ -265,6 +268,9 @@ impl Desk {
                         && let Some(old) = n.previous.pop()
                     {
                         n.body = old;
+                        if n.color == 1 {
+                            n.color = 2;
+                        }
                         self.edit = None;
                     }
                     if ui.button(tr("Remove")).clicked() {
@@ -317,7 +323,10 @@ impl Desk {
                 "https://github.com/sGodT/Zword-CN/releases",
             );
         });
-        self.updates.show(ui);
+        ui.checkbox(&mut self.tools.offline, tr("Local models only"));
+        if !self.tools.offline {
+            self.updates.show(ui);
+        }
         if ui.button(tr("Run checks")).clicked() || self.checks.is_empty() {
             self.checks.clear();
             let configured = options.server.as_deref().or_else(|| {

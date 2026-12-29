@@ -112,6 +112,9 @@ fn send(body: &[u8], url: &str, key: Option<&str>, cancel: &AtomicBool) -> Answe
     .stdin(Stdio::piped())
     .stdout(Stdio::piped())
     .stderr(Stdio::null());
+    if key.is_none() {
+        cmd.args(["--noproxy", "*"]);
+    }
     if let Some(name) = key {
         let value = std::env::var(name).map_err(|_| Failure::ApiKey)?;
         if value.trim().is_empty() || value.chars().any(char::is_control) {

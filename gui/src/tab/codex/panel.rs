@@ -31,6 +31,7 @@ impl Tab {
         store: &str,
         tools: &mut Toolkit,
     ) {
+        self.sync_policy(tools);
         self.codex.rect = None;
         if !self.codex.visible {
             return;
@@ -38,7 +39,13 @@ impl Tab {
         if let Some(id) = self.binary_id().map(str::to_owned) {
             self.codex.bind(&id, store, save_chat);
         }
-        let current = self.codex_source();
+        let mut current = self.codex_source();
+        if let Some(i) = self.codex.page
+            && current.as_ref().is_none_or(|s| i > s.last_page)
+        {
+            self.codex.page = None;
+            current = self.codex_source();
+        }
         let source = current.as_ref();
         self.codex.poll(ui.ctx(), source);
         let editable = !self.details.annotation.open && !self.details.annotation.saving;
@@ -54,12 +61,23 @@ impl Tab {
             ui.push_id(("codex_chat", uid), |ui| {
                 ui.set_min_height(ui.available_height());
                 ui.spacing_mut().item_spacing.y = tokens::S3;
-                if ui.available_height() < 565. {
+                if ui.available_height() < 565.
+                    || (!self.codex.context.is_empty()
+                        || self.codex.review
+                        || self.codex.page.is_some())
+                        && ui.available_height() < 750.
+                {
                     egui::ScrollArea::vertical()
                         .id_salt("short_assistant")
                         .show(ui, |ui| {
                             ui.set_width(ui.available_width());
-                            ui.set_max_height(635.);
+                            ui.set_max_height(
+                                if self.codex.context.is_empty() && !self.codex.review {
+                                    635.
+                                } else {
+                                    780.
+                                },
+                            );
                             self.codex.draw(ui, source, editable, &mut insert, tools);
                         });
                 } else {
@@ -150,13 +168,19 @@ impl Chat {
             }
             ui.menu_button(tr("Model"), |ui| {
                 ui.set_max_width(285.);
-                ui.add_enabled_ui(self.pending.is_none(), |ui| {
+                ui.add_enabled_ui(!self.busy(), |ui| {
                     for p in Provider::ALL {
+                        if !self.allowed(p) {
+                            continue;
+                        }
                         if ui
                             .selectable_value(&mut self.studio.provider, p, p.label())
                             .changed()
                         {
                             self.studio.model.clear();
+                            self.context.clear();
+                            self.connection.clear();
+                            self.diagnostic = None;
                             self.auto = false;
                             self.due = None;
                         }
@@ -167,7 +191,13 @@ impl Chat {
                             TextEdit::singleline(&mut self.studio.model)
                                 .char_limit(120)
                                 .desired_width(175.),
-                        );
+                        )
+                        .changed()
+                        .then(|| {
+                            self.connection.clear();
+                            self.diagnostic = None;
+                            self.context.clear();
+                        });
                         let (url, key) = self.studio.provider.endpoint();
                         ui.add(Label::new(text::code_meta(url)).wrap());
                         if let Some(name) = key {
@@ -176,6 +206,7 @@ impl Chat {
                     }
                 });
                 widgets::rule(ui);
+                self.review_controls(ui);
                 tools.dock_buttons(ui);
             });
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -190,9 +221,7 @@ impl Chat {
                 }
                 if ui
                     .add_enabled(
-                        !self.history.is_empty()
-                            || self.pending.is_some()
-                            || !self.question.is_empty(),
+                        !self.history.is_empty() || self.busy() || !self.question.is_empty(),
                         widgets::small_action(tr("Clear chat")),
                     )
                     .clicked()
@@ -203,7 +232,7 @@ impl Chat {
         });
         if self.confirm_clear {
             ui.horizontal_wrapped(|ui| {
-                ui.label(tr("Clear this chat including saved history?"));
+                ui.label(tr("Clear regular history and keep favorites?"));
                 if ui.button(tr("Clear chat")).clicked() {
                     self.clear();
                 }
@@ -237,6 +266,7 @@ impl Chat {
                 .clicked()
             {
                 self.studio.whole = !self.studio.whole;
+                self.page = None;
                 self.auto = false;
                 self.due = None;
                 ui.ctx().request_repaint();
@@ -247,7 +277,68 @@ impl Chat {
         if self.studio.browsing {
             self.filters(ui, source);
         }
-        let ready = self.studio.provider == Provider::Codex || !self.studio.model.trim().is_empty();
+        let ready = self.ready();
+        if self.offline {
+            ui.label(text::caption(tr("Local models only")).color(DARK.ok));
+        }
+        if self.review {
+            ui.label(
+                text::caption(format!(
+                    "{} · {} {} ",
+                    tr("Second opinion"),
+                    self.reviewer.label(),
+                    self.second_model
+                ))
+                .color(DARK.observed),
+            );
+            if !ready {
+                ui.label(tr("Select two distinct models."));
+            }
+        }
+        if !tools.attachment.is_empty()
+            && self.context.is_empty()
+            && ui.small_button(tr("Attach project excerpt once")).clicked()
+        {
+            self.context.clone_from(&tools.attachment);
+            self.auto = false;
+            self.due = None;
+        }
+        if !self.context.is_empty() {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(tr("Included in the next request"));
+                if ui.small_button(tr("Remove")).clicked() {
+                    self.context.clear();
+                }
+            });
+            ScrollArea::vertical()
+                .id_salt("context_preview")
+                .max_height(75.)
+                .show(ui, |ui| {
+                    ui.add(Label::new(&self.context).wrap());
+                });
+        }
+        if let Some(i) = self.page {
+            ui.horizontal_wrapped(|ui| {
+                if ui
+                    .add_enabled(i > 0, Button::new(tr("Previous part")))
+                    .clicked()
+                {
+                    self.page = i.checked_sub(1);
+                }
+                if ui
+                    .add_enabled(
+                        source.is_some_and(|s| i < s.last_page),
+                        Button::new(tr("Next part")),
+                    )
+                    .clicked()
+                {
+                    self.page = Some(i + 1);
+                }
+                if ui.small_button(tr("Exit parts")).clicked() {
+                    self.page = None;
+                }
+            });
+        }
         if self.studio.provider != Provider::Codex {
             ui.add(
                 Label::new(
@@ -261,7 +352,9 @@ impl Chat {
                 .truncate(),
             );
         }
-        let can_send = ready && source.is_some_and(|s| !s.clipped) && self.pending.is_none();
+        let can_send = ready
+            && source.is_some_and(|s| !s.clipped && !s.code.trim().is_empty())
+            && !self.busy();
         Frame::NONE
             .fill(DARK.bg_code)
             .inner_margin(tokens::S4)
@@ -290,6 +383,11 @@ impl Chat {
                             );
                         });
                     if s.clipped {
+                        if ui.button(tr("Read in parts")).clicked() {
+                            self.page = Some(0);
+                            self.auto = false;
+                            self.due = None;
+                        }
                         ui.label(
                             text::caption(tr(
                                 "Too much code. Select fewer lines (6,000 bytes max).",
@@ -305,12 +403,12 @@ impl Chat {
                 }
             });
         ui.horizontal_wrapped(|ui|{
-            for (mode,label) in [(if self.studio.whole{Mode::Summary}else{Mode::Explain},if self.studio.whole{tr("Summarize function")}else{tr("Explain selection")}),(Mode::Comment,tr("Generate comment")),(Mode::Rename,tr("Suggest name"))] {
+            for (mode,label) in [(if self.studio.whole && self.page.is_none(){Mode::Summary}else{Mode::Explain},if self.studio.whole && self.page.is_none(){tr("Summarize function")}else{tr("Explain selection")}),(Mode::Comment,tr("Generate comment")),(Mode::Rename,tr("Suggest name"))] {
                 if ui.add_enabled(can_send,Button::new(text::ui(label))).clicked() && let Some(s)=source {
                     self.submit(ui.ctx(),s,mode,label);
                 }
             }
-            if !self.studio.whole && self.studio.provider==Provider::Codex && ui.checkbox(&mut self.auto,text::ui(tr("Auto-explain"))).on_hover_text(tr("After one second on a selection, send it to Codex. Closing the panel stops this.")).changed(){
+            if self.page.is_none() && self.context.is_empty() && !self.review && !self.studio.whole && self.studio.provider==Provider::Codex && ui.checkbox(&mut self.auto,text::ui(tr("Auto-explain"))).on_hover_text(tr("After one second on a selection, send it to Codex. Closing the panel stops this.")).changed(){
                 self.observed=None;
                 self.due=None;
                 ui.ctx().request_repaint();
@@ -381,7 +479,7 @@ impl Chat {
         ui.horizontal(|ui| {
             ui.label(text::caption(tr("Ctrl + Enter to send")).color(DARK.text_weak));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if self.pending.is_some() {
+                if self.busy() {
                     if ui.button(tr("Stop")).clicked() {
                         self.stop();
                     }
@@ -404,6 +502,76 @@ impl Chat {
             });
         });
     }
+    fn review_controls(&mut self, ui: &mut Ui) {
+        let p = self.studio.provider;
+        if self.diagnostic.is_some() {
+            ui.spinner();
+            if ui.button(tr("Cancel")).clicked() {
+                self.diagnostic = None;
+            }
+        } else if ui
+            .add_enabled(
+                self.allowed(p) && (p == Provider::Codex || !self.studio.model.trim().is_empty()),
+                Button::new(tr("Test model without code")),
+            )
+            .clicked()
+        {
+            self.connection.clear();
+            match Task::start(
+                ui.ctx().clone(),
+                "Connectivity test. Reply exactly ZWORD_READY.".into(),
+                p,
+                self.studio.model.trim().into(),
+            ) {
+                Ok(t) => self.diagnostic = Some(t),
+                Err(e) => self.connection = failure_text(e).into(),
+            }
+        }
+        if !self.connection.is_empty() {
+            ui.add(Label::new(&self.connection).wrap());
+        }
+        widgets::rule(ui);
+        if ui
+            .checkbox(&mut self.review, tr("Second opinion"))
+            .changed()
+        {
+            self.auto = false;
+            self.due = None;
+            self.context.clear();
+        }
+        if self.review {
+            ui.add(
+                Label::new(tr(
+                    "Send the same excerpt to both models without previous turns.",
+                ))
+                .wrap(),
+            );
+            ui.horizontal_wrapped(|ui| {
+                for p in Provider::ALL {
+                    if self.allowed(p)
+                        && ui
+                            .selectable_value(&mut self.reviewer, p, p.label())
+                            .changed()
+                    {
+                        self.second_model.clear();
+                        self.context.clear();
+                    }
+                }
+            });
+            if self.reviewer != Provider::Codex
+                && ui
+                    .add(
+                        TextEdit::singleline(&mut self.second_model)
+                            .hint_text(tr("Model ID"))
+                            .char_limit(120),
+                    )
+                    .changed()
+            {
+                self.context.clear();
+            }
+        }
+        widgets::rule(ui);
+    }
     fn discussion(
         &mut self,
         ui: &mut Ui,
@@ -413,7 +581,7 @@ impl Chat {
         retry: &mut Option<Request>,
     ) {
         ui.set_width(ui.available_width());
-        if self.history.is_empty() && self.pending.is_none() {
+        if self.history.is_empty() && !self.busy() {
             ui.add_space(tokens::S5);
             ui.label(text::header(tr("Read code with Codex")));
             ui.add(Label::new(text::ui(tr("Ask what a line does or generate an editable comment. Only you can save it.")).color(DARK.text_weak)).wrap());
@@ -432,8 +600,25 @@ impl Chat {
             }
         }
         let mut favorite = None;
+        let mut skip = self
+            .history
+            .iter()
+            .filter(|t| self.matches(t, source))
+            .count()
+            .saturating_sub(12 + self.older);
+        if skip > 0
+            && ui
+                .button(format!("{} ({skip})", tr("Load older replies")))
+                .clicked()
+        {
+            self.older += 12;
+        }
         for (index, turn) in self.history.iter().enumerate() {
             if !self.matches(turn, source) {
+                continue;
+            }
+            if skip > 0 {
+                skip -= 1;
                 continue;
             }
             let same = Some(&turn.request.source) == source;
@@ -454,6 +639,24 @@ impl Chat {
             });
             match &turn.answer {
                 Ok(answer) => {
+                    ui.push_id(("evidence", index), |ui| {
+                        ui.collapsing(tr("Source and context"), |ui| {
+                            let r = &turn.request;
+                            ui.label(format!("{} · {}", r.provider.label(), r.model));
+                            ui.add(
+                                Label::new(text::code_meta(&r.source.code))
+                                    .wrap()
+                                    .selectable(true),
+                            );
+                            if !r.context.is_empty() {
+                                ui.add(Label::new(&r.context).wrap());
+                            }
+                            if ui.button(tr("Jump to source")).clicked() {
+                                self.studio.jump =
+                                    Some(r.source.target.unwrap_or(r.source.function));
+                            }
+                        });
+                    });
                     studio::render(ui, answer, &mut self.studio.jump);
                     ui.horizontal_wrapped(|ui| {
                         if ui
@@ -507,7 +710,10 @@ impl Chat {
                     ui.add(Label::new(text::ui(failure_text(*error)).color(DARK.warn)).wrap());
                     if ui
                         .add_enabled(
-                            same && self.pending.is_none()
+                            same && !self.busy()
+                                && !self.review
+                                && self.context.is_empty()
+                                && turn.request.context.is_empty()
                                 && self.studio.provider == turn.request.provider
                                 && self.studio.model.trim() == turn.request.model,
                             Button::new(text::ui(tr("Retry"))),
@@ -521,10 +727,17 @@ impl Chat {
             ui.add_space(tokens::S5);
         }
         if let Some(i) = favorite {
-            self.history[i].request.favorite = !self.history[i].request.favorite;
+            if !self.history[i].request.favorite
+                && self.history.iter().filter(|t| t.request.favorite).count() >= HISTORY_LIMIT
+            {
+                widgets::flash(ui.ctx(), tr("Favorites full. Unpin one first."));
+            } else {
+                self.history[i].request.favorite = !self.history[i].request.favorite;
+                self.trim_regular();
+            }
             self.archive.save(&self.history);
         }
-        if let Some(p) = &self.pending {
+        for p in self.pending.iter().chain(&self.peer) {
             bubble(ui, &p.request);
             let preview = p.task.preview();
             if !preview.is_empty() {
@@ -556,7 +769,7 @@ fn bubble(ui: &mut Ui, req: &Request) {
         });
 }
 
-fn failure_text(error: Failure) -> &'static str {
+pub(super) fn failure_text(error: Failure) -> &'static str {
     tr(match error {
         Failure::ApiKey => "Set the provider API key in your environment and restart.",
         Failure::Model => "Enter a model ID under Model.",

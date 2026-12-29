@@ -204,7 +204,7 @@ impl ZwordApp {
             egui::Layout::left_to_right(egui::Align::Center),
             |ui| {
                 ui.spacing_mut().item_spacing.x = gap;
-                for (page, label) in [(3, "Project reports"), (5, "Templates and layout")] {
+                for (page, label) in [(6, "Project memory"), (7, "Workspace layout")] {
                     let b = egui::Button::new(text::ui(crate::i18n::tr(label))).corner_radius(5.);
                     let response = ui.add_sized([(width - gap) * 0.5, 30.], b);
                     widgets::focus_ring(ui, &response);
@@ -695,6 +695,7 @@ impl eframe::App for ZwordApp {
         self.poll_discovery();
         self.poll_tabs(&ctx);
         self.open_dropped(&ctx);
+        self.workspace_keys(&ctx);
 
         self.refresh_agent_counts();
         let mut state = self.menu_state();
@@ -726,6 +727,7 @@ impl eframe::App for ZwordApp {
             Some(tab) => status_bar::show(ui, &mut tab.state, &mut self.show_log, &extra),
             None => status_bar::show(ui, &mut self.home, &mut self.show_log, &extra),
         });
+        self.workspace_panels(ui);
         self.files_sidebar(ui);
         // In its own window, the Agents pane leaves the main one.
         if !self.window_detached(Detachable::Agents) {
