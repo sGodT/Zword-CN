@@ -447,15 +447,54 @@ fn main() -> Result<()> {
         .prefix(".zword-package-")
         .tempdir_in(parent)?;
     package(temp.path())?;
-    fs::rename(temp.path(), &out)?;
+    // A newly stripped executable can still be open for inspection on Windows.
+    // Keep the complete staging tree intact and retry only the final rename.
+    publish_directory(temp.path(), &out)?;
     let _ = temp.keep();
     println!("Ready in {}", out.display());
     Ok(())
 }
 
+fn publish_directory(stage: &Path, destination: &Path) -> std::io::Result<()> {
+    let mut delay = 50;
+    for attempt in 0..=12 {
+        if destination.try_exists()? {
+            return Err(std::io::ErrorKind::AlreadyExists.into());
+        }
+        match fs::rename(stage, destination) {
+            Err(e)
+                if cfg!(windows)
+                    && attempt < 12
+                    && matches!(e.raw_os_error(), Some(5 | 32 | 33)) =>
+            {
+                std::thread::sleep(std::time::Duration::from_millis(delay));
+                delay = (delay * 2).min(1000);
+            }
+            result => return result,
+        }
+    }
+    unreachable!("the last attempt returns its result")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn publishing_keeps_existing_bundles_intact() {
+        let root = tempfile::tempdir().unwrap();
+        let stage = root.path().join("stage");
+        let dest = root.path().join("bundle");
+        fs::create_dir(&stage).unwrap();
+        fs::write(stage.join("data"), "first").unwrap();
+        publish_directory(&stage, &dest).unwrap();
+        fs::create_dir(&stage).unwrap();
+        assert_eq!(
+            publish_directory(&stage, &dest).unwrap_err().kind(),
+            std::io::ErrorKind::AlreadyExists
+        );
+        assert_eq!(fs::read(dest.join("data")).unwrap(), b"first");
+        assert!(stage.is_dir());
+    }
     #[test]
     fn filename_matching_covers_nested_notices_and_skips_program_sources() {
         for n in [
