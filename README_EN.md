@@ -1,6 +1,6 @@
 # Zword-CN
 
-[简体中文](README.md) · [Upstream README](README.upstream.md) · [Source and notices](docs/zh-CN/UPSTREAM.md)
+[简体中文](README.md) · [Illustrated user guide in Chinese](docs/zh-CN/USER-GUIDE.md) · [Upstream README](README.upstream.md) · [Source and notices](docs/zh-CN/UPSTREAM.md)
 
 Zword-CN is an independent community edition of [sai2fast/zword](https://github.com/sai2fast/zword) v0.2.5. Version 5.0.0 focuses on the Windows x64 desktop. The CLI, engine and MCP protocol retain the upstream version.
 

@@ -4,7 +4,7 @@
 
 <h1 align="center">Zword-CN</h1>
 <p align="center">Windows x64 中文桌面社区版 · v5.0.0 · 基于 Zword 0.2.5</p>
-<p align="center"><a href="README_EN.md">English</a> · <a href="docs/zh-CN/QUICKSTART.md">快速上手</a> · <a href="docs/zh-CN/DEVELOPMENT.md">参与开发</a> · <a href="README.upstream.md">上游原文</a></p>
+<p align="center"><a href="README_EN.md">English</a> · <a href="docs/zh-CN/USER-GUIDE.md">图文使用手册</a> · <a href="docs/zh-CN/QUICKSTART.md">快速上手</a> · <a href="docs/zh-CN/DEVELOPMENT.md">参与开发</a> · <a href="README.upstream.md">上游原文</a></p>
 
 Zword-CN 在 [sai2fast/zword](https://github.com/sai2fast/zword) 的基础上修改桌面界面，提供简体中文、English 和跟随系统三种语言选项。在同一个窗口里选择函数、阅读伪代码、对照反汇编，也可以把当前位置交给 Codex 继续解释。项目由社区独立维护。
 
@@ -12,7 +12,7 @@ Zword-CN 在 [sai2fast/zword](https://github.com/sai2fast/zword) 的基础上修
 
 ## 5.0.0 工作台
 
-[用三个示例文件试用本地检索和扩展](docs/zh-CN/examples/README.md)
+[跟着截图读懂第一个函数并导出报告](docs/zh-CN/USER-GUIDE.md#第一次练习) · [本地检索练习](docs/zh-CN/USER-GUIDE.md#检索项目资料) · [备份与恢复](docs/zh-CN/USER-GUIDE.md#备份与恢复) · [常见问题](docs/zh-CN/USER-GUIDE.md#常见问题)
 
 - **v4.1 项目与队列**。不同文件的批量任务可在后台继续，失败后保留当前段。启用保存后可恢复队列，继续前需要确认。项目有独立标识，支持复制、归档、恢复和加密导入导出。
 - **v4.5 阅读助手**。用本机词向量和关键词检索资料，预览项目背景、已核实笔记和引用。模型菜单可分配主模型、复核、本地摘要和报告角色，显示估算用量与费用。
