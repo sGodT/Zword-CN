@@ -1,6 +1,7 @@
 // theme-lint: 0
 //! Zword-CN embedded Codex panel. Everything here is scoped to one document.
 mod client;
+mod history;
 mod panel;
 #[cfg(test)]
 mod tests;
@@ -18,7 +19,7 @@ const HISTORY_LIMIT: usize = 12;
 const DWELL: Duration = Duration::from_millis(1000);
 
 /// Keep identity locally. Only visible code, its location and the question go into the prompt.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 struct Source {
     binary: String,
     function: u64,
@@ -170,13 +171,13 @@ impl Tab {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Mode {
     Ask,
     Explain,
     Comment,
 }
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Request {
     source: Source,
     mode: Mode,
@@ -222,6 +223,9 @@ fn prompt(request: &Request, history: &[Exchange]) -> String {
 
 #[derive(Default)]
 pub(super) struct Chat {
+    archive: history::Archive,
+    only_current: bool,
+    confirm_clear: bool,
     visible: bool,
     toolbar: Option<Rect>,
     rect: Option<Rect>,
@@ -254,6 +258,8 @@ impl Chat {
     fn clear(&mut self) {
         self.stop();
         self.history.clear();
+        self.archive.save(&self.history);
+        self.confirm_clear = false;
         self.question.clear();
         self.observed = None;
     }
@@ -301,6 +307,7 @@ impl Chat {
             body
         });
         self.history.push(Exchange { request, answer });
+        self.archive.save(&self.history);
         self.scroll = true;
     }
 
@@ -335,5 +342,11 @@ impl Chat {
         if self.pending.is_some() {
             ctx.request_repaint_after(Duration::from_millis(180));
         }
+    }
+}
+
+impl Tab {
+    pub(crate) fn codex_executable() -> Option<std::path::PathBuf> {
+        client::locate()
     }
 }

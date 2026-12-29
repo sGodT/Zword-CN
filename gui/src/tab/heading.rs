@@ -259,7 +259,10 @@ impl Tab {
                 format!(
                     "{} · {}",
                     text::counted(count, "function", "functions"),
-                    text::sentence_case(&format!("{} index", binary.index_status().label()))
+                    crate::i18n::tr(&text::sentence_case(&format!(
+                        "{} index",
+                        binary.index_status().label()
+                    )))
                 ),
             );
             if !matches!(

@@ -35,6 +35,7 @@ use crate::worker::{Event, ServerSettings, Worker};
 
 mod agents;
 mod commands;
+mod desk;
 mod dialogs;
 mod frame;
 mod interop;
@@ -119,6 +120,7 @@ struct SavedTabs {
 }
 
 pub struct ZwordApp {
+    desk: desk::Desk,
     ctx: egui::Context,
     settings: Settings,
     tabs: Vec<Tab>,
@@ -205,6 +207,9 @@ impl ZwordApp {
         style::install(&cc.egui_ctx);
         crate::file_dialog::set_parent(cc);
         let mut app = Self::with_context(&cc.egui_ctx, settings, options.clone());
+        if let Some(storage) = cc.storage {
+            app.desk.restore(storage);
+        }
         #[cfg(target_os = "macos")]
         {
             app.native_menu = Some(crate::menu_native::NativeMenu::new(&cc.egui_ctx));
@@ -233,6 +238,7 @@ impl ZwordApp {
         let repaint = ctx.clone();
         let (discovery, discovery_events) = Worker::new(move || repaint.request_repaint());
         ZwordApp {
+            desk: Default::default(),
             ctx: ctx.clone(),
             settings,
             tabs: Vec::new(),

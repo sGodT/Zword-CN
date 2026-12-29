@@ -46,7 +46,7 @@ fn compile_icon(msvc: bool) -> Result<PathBuf, String> {
         r#"1 ICON "zword.ico"
 1 VERSIONINFO
  FILEVERSION {numeric}
- PRODUCTVERSION 0,2,0,0
+ PRODUCTVERSION {numeric}
  FILEOS 0x40004
  FILETYPE 0x1
 BEGIN
@@ -57,8 +57,8 @@ BEGIN
    VALUE "FileDescription", "Zword-CN Community Edition\0"
    VALUE "FileVersion", "{version}\0"
    VALUE "OriginalFilename", "zword-gui.exe\0"
-   VALUE "ProductName", "Zword-CN 0.2.0-dev (Zword {version})\0"
-   VALUE "ProductVersion", "0.2.0-dev\0"
+   VALUE "ProductName", "Zword-CN {version} (Zword 0.2.5)\0"
+   VALUE "ProductVersion", "{version}\0"
   END
  END
  BLOCK "VarFileInfo"

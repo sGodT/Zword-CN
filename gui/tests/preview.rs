@@ -3,7 +3,7 @@ use zword_gui::paths::TITLE;
 
 #[test]
 fn preview_identity_and_user_instructions_match_the_release() {
-    assert_eq!(TITLE, "Zword-CN 0.2.0-dev (Zword 0.2.5)");
+    assert_eq!(TITLE, "Zword-CN 1.0.0 (Zword 0.2.5)");
     let readme = include_str!("../README.md");
     for term in [
         "Windows",

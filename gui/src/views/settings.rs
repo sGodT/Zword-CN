@@ -184,6 +184,7 @@ pub fn discard_draft(ctx: &Context) {
 /// Apply the appearance settings: the code size (CODE, CODE_BOLD and the
 /// Monospace text style). Cheap when nothing changed; call every frame.
 pub fn apply_appearance(ctx: &Context, settings: &Settings) {
+    theme::set_scheme(ctx, settings.scheme);
     let size = settings.code_size();
     if theme::code_size(ctx) != size {
         theme::set_code_size(ctx, size);
@@ -209,7 +210,10 @@ pub fn window(
         .id(Id::unique("settings.window"))
         .show(ctx, |ui| {
             close = widgets::dialog_header(ui, crate::i18n::tr("Settings"));
-            contents(ui, &mut draft, overrides);
+            egui::ScrollArea::vertical().id_salt("cn.settings.contents")
+                .max_height((ctx.content_rect().height()-210.).max(120.))
+                .auto_shrink([false,true])
+                .show(ui,|ui| contents(ui,&mut draft,overrides));
             let changed = settings.differs(&draft);
             let restart = settings.needs_restart(&draft);
             ui.add_space(tokens::S2);
@@ -462,6 +466,14 @@ fn contents(ui: &mut Ui, draft: &mut Settings, overrides: Overrides<'_>) {
     ui.add_space(tokens::S4);
 
     section(ui, crate::i18n::tr("Appearance"));
+    theme::palette::picker(ui, &mut draft.scheme);
+    ui.checkbox(
+        &mut draft.save_chat,
+        crate::i18n::tr("Save Codex chats on this computer"),
+    );
+    ui.label(text::caption(crate::i18n::tr(
+        "Includes selected code and answers. Disabled in private sessions.",
+    )));
     ui.horizontal(|ui| {
         ui.label(text::ui(crate::i18n::tr("Language")));
         draft.language = draft.language.picker(ui);

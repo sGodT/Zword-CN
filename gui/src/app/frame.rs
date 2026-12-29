@@ -93,9 +93,9 @@ impl ZwordApp {
         let available = ui.available_height();
         let rows = self.settings.recent.len().min(8) + self.sessions.len();
         let height = if rows == 0 {
-            218.0
+            327.0
         } else {
-            270.0 + rows as f32 * 26.0
+            375.0 + rows as f32 * 26.0
         };
         let inset = ((available - height) * 0.43).max(0.0);
         egui::ScrollArea::vertical()
@@ -138,6 +138,7 @@ impl ZwordApp {
                 .font(fonts::sans_semibold(29.0))
                 .color(DARK.text_strong),
         );
+        ui.label(text::code_meta("v1.0.0    /    Zword 0.2.5").color(DARK.observed));
         ui.label(text::caption(crate::i18n::tr(
             "Unofficial community edition based on sai2fast/zword",
         )));
@@ -150,7 +151,7 @@ impl ZwordApp {
                     .font(fonts::sans_semibold(14.0))
                     .color(DARK.bg_code),
             )
-            .fill(DARK.text_strong)
+            .fill(DARK.observed)
             .stroke(egui::Stroke::NONE)
             .corner_radius(5.0),
         );
@@ -173,6 +174,50 @@ impl ZwordApp {
             .color(DARK.text_muted),
         );
         ui.add_space(tokens::S3);
+        let width = ui.available_width().min(300.);
+        let gap = 8.;
+        ui.allocate_ui_with_layout(
+            egui::vec2(width, 32.),
+            egui::Layout::left_to_right(egui::Align::Center),
+            |ui| {
+                ui.spacing_mut().item_spacing.x = gap;
+                for (page, label) in [(0, "Project workspace"), (2, "Connection check")] {
+                    let button =
+                        egui::Button::new(text::ui(crate::i18n::tr(label))).corner_radius(5.);
+                    let response = ui.add_sized([(width - gap) * 0.5, 30.], button);
+                    widgets::focus_ring(ui, &response);
+                    if response.clicked() {
+                        self.desk.open(page);
+                    }
+                }
+            },
+        );
+        ui.add_space(tokens::S3);
+        ui.allocate_ui_with_layout(
+            egui::vec2(width, 28.),
+            egui::Layout::left_to_right(egui::Align::Center),
+            |ui| {
+                use crate::theme::Scheme;
+                ui.spacing_mut().item_spacing.x = gap;
+                for (choice, label) in [
+                    (Scheme::Classic, "Graphite"),
+                    (Scheme::Midnight, "Midnight"),
+                    (Scheme::Paper, "Paper"),
+                ] {
+                    let button = egui::Button::selectable(
+                        self.settings.scheme == choice,
+                        crate::i18n::tr(label),
+                    )
+                    .corner_radius(4.);
+                    let response = ui.add_sized([(width - 2. * gap) / 3., 26.], button);
+                    widgets::focus_ring(ui, &response);
+                    if response.clicked() {
+                        self.settings.scheme = choice;
+                    }
+                }
+            },
+        );
+        ui.add_space(tokens::S2);
         let lang = self.settings.language.picker(ui);
         if lang != self.settings.language {
             self.settings.language = lang;
@@ -633,13 +678,20 @@ impl eframe::App for ZwordApp {
         let mut state = self.menu_state();
         self.fill_window_menu_state(&mut state);
         let menus = menu::build(&state);
-        let mut commands = self.commands(&ctx, &menus);
-        if let Some(tab) = self.tabs.get_mut(self.active) {
+        let mut commands = if self.desk.visible {
+            Vec::new()
+        } else {
+            self.commands(&ctx, &menus)
+        };
+        if !self.desk.visible
+            && let Some(tab) = self.tabs.get_mut(self.active)
+        {
             // The pinned pseudocode takes its keys before the tab's own.
             tab.pinned_keys(&ctx);
             tab.frame(&ctx);
         }
         self.menu_bar_and_strip(ui, &menus, &mut commands);
+        self.desk_strip(ui);
         // Dialogs open below the toolbar and tab strip.
         crate::theme::widgets::set_chrome_bottom(&ctx, ui.available_rect_before_wrap().top());
         for command in commands {
@@ -660,7 +712,17 @@ impl eframe::App for ZwordApp {
         let active = self.active;
         let log_detached = self.window_detached(Detachable::Log);
         if let Some(tab) = self.tabs.get_mut(active) {
-            tab.codex_panel(ui);
+            let store = self
+                .options
+                .store
+                .as_deref()
+                .map(|p| p.to_string_lossy())
+                .unwrap_or_else(|| self.settings.store.as_str().into());
+            tab.codex_panel(
+                ui,
+                self.settings.save_chat && !self.settings.private_session,
+                &store,
+            );
             // The code pane keeps MIN_CENTER: the side panes shrink, then
             // fold, before it narrows.
             let plan = pane_layout::plan(&ctx, ui.available_width(), tab.has_inspector());
@@ -676,11 +738,14 @@ impl eframe::App for ZwordApp {
                 .show(ui, |ui| {
                     ui.push_id(("tab", tab.uid), |ui| tab.panes_with(ui, plan.inspector));
                 });
-            tab.track_code_selection(&ctx);
+            if !self.desk.visible {
+                tab.track_code_selection(&ctx);
+            }
             // Copy (⌘C, Edit > Copy) takes the code selection, unless a
             // text field has the keyboard or the Log (which copies its
             // selected line) is open.
-            if copy_requested(&ctx)
+            if !self.desk.visible
+                && copy_requested(&ctx)
                 && (!self.show_log || log_detached)
                 && !tab.pinned_command(&ctx, Command::Copy)
             {
@@ -701,6 +766,7 @@ impl eframe::App for ZwordApp {
         let log = self.show_log;
         self.show_log &= !log_detached;
         self.dialogs(&ctx, &menus);
+        self.desk_window(&ctx);
         self.show_log = if log_detached { log } else { self.show_log };
         self.take_window_requests();
         self.detached_windows(&ctx, frame);

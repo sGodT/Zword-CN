@@ -1345,7 +1345,7 @@ fn paint_row(
         let color = if chunk {
             DARK.line_strong
         } else {
-            style::DIVIDER
+            crate::theme::palette().line
         };
         painter.hline(
             rect.x_range(),

@@ -103,6 +103,12 @@ pub fn size_label(bytes: u64) -> String {
 /// The line under the summary: how to open a function, with the bound
 /// Quick Open key.
 pub fn hint() -> String {
+    if crate::i18n::chinese() {
+        return format!(
+            "在列表中选择函数，或按 {} 查找。",
+            text::key_hint(shortcuts::QUICK_OPEN)
+        );
+    }
     format!(
         "Select a function in the list, or press {} to find one.",
         text::key_hint(shortcuts::QUICK_OPEN)

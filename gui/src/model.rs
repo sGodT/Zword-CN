@@ -24,6 +24,8 @@ use crate::worker::{DisasmSource, Event, ExactInstructionReply, ExactInstruction
 #[serde(default)]
 pub struct Settings {
     pub language: crate::i18n::Language,
+    pub scheme: crate::theme::Scheme,
+    pub save_chat: bool,
     /// Explicit zword-mcp path; empty means search (next to the GUI, PATH,
     /// repository target directory).
     pub server_path: String,
@@ -61,6 +63,8 @@ impl Default for Settings {
     fn default() -> Self {
         Settings {
             language: crate::i18n::Language::System,
+            scheme: Default::default(),
+            save_chat: false,
             server_path: String::new(),
             store: crate::mcp::locate::default_store().display().to_string(),
             jobs: 0,

@@ -8,7 +8,7 @@
 use egui::text::{LayoutJob, TextFormat};
 use egui::{Color32, FontId, Key, KeyboardShortcut, RichText, TextStyle};
 
-use super::{fonts, palette::DARK};
+use super::{DARK, fonts};
 
 /// The warning glyph, always shown with `warn` coloured text.
 pub const WARN_GLYPH: &str = "▲";

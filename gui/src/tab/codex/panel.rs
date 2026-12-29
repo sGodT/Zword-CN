@@ -24,10 +24,13 @@ impl Tab {
         }
     }
 
-    pub(crate) fn codex_panel(&mut self, ui: &mut Ui) {
+    pub(crate) fn codex_panel(&mut self, ui: &mut Ui, save_chat: bool, store: &str) {
         self.codex.rect = None;
         if !self.codex.visible {
             return;
+        }
+        if let Some(id) = self.binary_id().map(str::to_owned) {
+            self.codex.bind(&id, store, save_chat);
         }
         let current = self.codex_source();
         let source = current.as_ref();
@@ -89,9 +92,35 @@ impl Chat {
                     )
                     .clicked()
                 {
-                    self.clear();
+                    self.confirm_clear = true;
                 }
             });
+        });
+        if self.confirm_clear {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(tr("Clear this chat including saved history?"));
+                if ui.button(tr("Clear chat")).clicked() {
+                    self.clear();
+                }
+                if ui.button(tr("Cancel")).clicked() {
+                    self.confirm_clear = false;
+                }
+            });
+        }
+        ui.horizontal_wrapped(|ui| {
+            ui.checkbox(&mut self.only_current, tr("This selection only"));
+            let status = if self.archive.failed {
+                "History not saved"
+            } else if self.archive.enabled {
+                "Local history"
+            } else {
+                "Memory only"
+            };
+            ui.label(text::caption(tr(status)).color(if self.archive.failed {
+                DARK.bad
+            } else {
+                DARK.text_weak
+            }));
         });
         let can_send = source.is_some_and(|s| !s.clipped) && self.pending.is_none();
         Frame::NONE
@@ -170,6 +199,7 @@ impl Chat {
             |ui| {
                 ScrollArea::vertical()
                     .id_salt("discussion")
+                    .stick_to_bottom(true)
                     .auto_shrink([false, false])
                     .max_height(h)
                     .show(ui, |ui| {
@@ -261,6 +291,9 @@ impl Chat {
             }
         }
         for turn in &self.history {
+            if self.only_current && source != Some(&turn.request.source) {
+                continue;
+            }
             let same = Some(&turn.request.source) == source;
             bubble(ui, &turn.request);
             ui.horizontal(|ui| {
@@ -319,6 +352,10 @@ impl Chat {
         }
         if let Some(p) = &self.pending {
             bubble(ui, &p.request);
+            let preview = p.task.preview();
+            if !preview.is_empty() {
+                ui.add(Label::new(text::ui(&preview)).wrap().selectable(true));
+            }
             ui.horizontal(|ui| {
                 ui.spinner();
                 ui.label(text::caption(format!(

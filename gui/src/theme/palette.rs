@@ -7,6 +7,42 @@
 
 use egui::Color32;
 
+#[derive(Default, Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Scheme {
+    #[default]
+    Classic,
+    Midnight,
+    Paper,
+}
+thread_local! {static ACTIVE: std::cell::Cell<Scheme> = const {std::cell::Cell::new(Scheme::Classic)};}
+pub fn active() -> Scheme {
+    ACTIVE.get()
+}
+pub(super) fn activate(s: Scheme) {
+    ACTIVE.set(s)
+}
+impl Scheme {
+    pub fn colors(self) -> &'static Palette {
+        match self {
+            Self::Classic => &DARK,
+            Self::Midnight => &MIDNIGHT,
+            Self::Paper => &PAPER,
+        }
+    }
+}
+pub fn picker(ui: &mut egui::Ui, scheme: &mut Scheme) {
+    ui.horizontal_wrapped(|ui| {
+        ui.label(crate::i18n::tr("Color theme"));
+        for (s, name) in [
+            (Scheme::Classic, "Graphite"),
+            (Scheme::Midnight, "Midnight"),
+            (Scheme::Paper, "Paper"),
+        ] {
+            ui.selectable_value(scheme, s, crate::i18n::tr(name));
+        }
+    });
+}
+
 const fn rgb(r: u8, g: u8, b: u8) -> Color32 {
     Color32::from_rgb(r, g, b)
 }
@@ -185,6 +221,73 @@ pub const DARK: Palette = Palette {
     ],
 };
 
+const MIDNIGHT: Palette = Palette {
+    bg_panel: rgb(19, 30, 49),
+    bg_window: rgb(25, 39, 62),
+    bg_code: rgb(14, 23, 39),
+    bg_faint: rgb(22, 34, 55),
+    hover: rgb(32, 49, 72),
+    active_fill: rgb(35, 53, 81),
+    select: rgb(31, 58, 84),
+    highlight: rgb(28, 47, 65),
+    focus: rgb(92, 228, 192),
+    observed: rgb(130, 218, 211),
+    text_weak: rgb(150, 168, 192),
+    text_strong: rgb(242, 248, 255),
+    line: rgb(46, 65, 90),
+    line_strong: rgb(72, 96, 121),
+    ..DARK
+};
+const PAPER: Palette = Palette {
+    bg_panel: rgb(247, 249, 252),
+    bg_code: rgb(255, 255, 255),
+    bg_window: rgb(252, 253, 255),
+    bg_faint: rgb(239, 244, 249),
+    hover: rgb(227, 235, 245),
+    active_fill: rgb(224, 237, 252),
+    select: rgb(203, 225, 250),
+    highlight: rgb(215, 237, 240),
+    line: rgb(198, 209, 221),
+    line_strong: rgb(129, 147, 165),
+    focus: rgb(14, 86, 161),
+    text_strong: rgb(13, 29, 50),
+    text: rgb(27, 41, 62),
+    text_muted: rgb(55, 74, 98),
+    text_weak: rgb(78, 97, 121),
+    text_disabled: rgb(120, 133, 149),
+    observed: rgb(18, 75, 128),
+    observed_bytes: rgb(40, 71, 98),
+    inferred: rgb(115, 68, 28),
+    inferred_type: rgb(91, 61, 131),
+    code_text: rgb(23, 37, 55),
+    keyword: rgb(35, 63, 160),
+    literal: rgb(32, 88, 47),
+    comment: rgb(52, 82, 76),
+    assumption: rgb(94, 68, 47),
+    ok: rgb(11, 91, 65),
+    warn: rgb(137, 57, 0),
+    bad: rgb(158, 35, 52),
+    edge_true: rgb(15, 116, 86),
+    edge_false: rgb(171, 56, 70),
+    edge_jump: rgb(36, 98, 174),
+    edge_back: rgb(123, 74, 175),
+    grid: rgb(211, 218, 227),
+    nav_arrow: rgb(15, 111, 75),
+    nav_arrow_hover: rgb(10, 79, 50),
+    nav_arrow_pressed: rgb(13, 60, 43),
+    nav_arrow_disabled: rgb(146, 151, 164),
+    tags: [
+        rgb(151, 38, 54),
+        rgb(139, 67, 11),
+        rgb(111, 86, 0),
+        rgb(22, 100, 48),
+        rgb(0, 95, 99),
+        rgb(37, 70, 153),
+        rgb(105, 55, 150),
+        rgb(65, 78, 96),
+    ],
+};
+
 /// WCAG 2 relative luminance.
 pub fn luminance(color: Color32) -> f32 {
     fn channel(c: u8) -> f32 {
@@ -207,6 +310,20 @@ pub fn contrast(a: Color32, b: Color32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn alternate_theme_contrast() {
+        for p in [MIDNIGHT, PAPER] {
+            for (name, c) in p.text_tokens() {
+                for bg in [p.bg_panel, p.bg_code, p.select] {
+                    assert!(contrast(c, bg) >= 4.5, "{name} on {bg:?}");
+                }
+            }
+            for tag in p.tags {
+                assert!(contrast(tag, p.bg_panel) >= 4.5);
+            }
+        }
+    }
 
     #[test]
     fn text_tokens_reach_aa_on_panels_code_and_selection() {

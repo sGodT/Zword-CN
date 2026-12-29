@@ -2,9 +2,13 @@
 
 [简体中文](README.md) · [Upstream README](README.upstream.md) · [Source and notices](docs/zh-CN/UPSTREAM.md)
 
-Zword-CN is an independent community edition of [sai2fast/zword](https://github.com/sai2fast/zword) v0.2.5. Version 0.2.0-dev focuses on the Windows x64 desktop. The CLI, engine and MCP protocol retain the upstream version.
+Zword-CN is an independent community edition of [sai2fast/zword](https://github.com/sai2fast/zword) v0.2.5. Version 1.0.0 focuses on the Windows x64 desktop. The CLI, engine and MCP protocol retain the upstream version.
 
 ![Zword-CN showing the same function with English controls and a Chinese filename](docs/zh-CN/en-main.png)
+
+## Desktop workspace
+
+Use Projects to group file references, keep categorized notes with revision history and export a reviewed Markdown, offline HTML or PDF report. Graphite, Midnight and Paper themes are available. Connection check shows local paths and the active engine. Codex replies stream through the local CLI. Saving selected code and chats is opt-in and disabled in private sessions. The full archive includes a per-user PowerShell installer that retains the previous installation.
 
 ## Embedded Codex panel
 

@@ -35,7 +35,7 @@ jobs:
           if (!$bin) { throw "MinGW-w64 and windres required" }
           $bin >> $env:GITHUB_PATH
           "WINDRES=$bin\windres.exe" >> $env:GITHUB_ENV
-          $flags = @("--remap-path-prefix=$env:GITHUB_WORKSPACE=/src", "--remap-path-prefix=$env:USERPROFILE=/build") -join [char]31
+          $flags = @("-Clink-self-contained=yes", "--remap-path-prefix=$env:GITHUB_WORKSPACE=/src", "--remap-path-prefix=$env:USERPROFILE=/build") -join [char]31
           "CARGO_ENCODED_RUSTFLAGS=$flags" >> $env:GITHUB_ENV
       - run: cargo fetch --locked
       - run: cargo fmt --all --check

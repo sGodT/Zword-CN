@@ -511,6 +511,14 @@ impl Tab {
         let totals = progress
             .totals
             .map(|[complete, partial, unsupported, failed]| {
+                if crate::i18n::chinese() {
+                    return super::heading::totals_text([
+                        complete as u64,
+                        partial as u64,
+                        unsupported as u64,
+                        failed as u64,
+                    ]);
+                }
                 let mut text = format!("{complete} complete · {partial} partial");
                 if unsupported > 0 {
                     text.push_str(&format!(" · {unsupported} unsupported"));

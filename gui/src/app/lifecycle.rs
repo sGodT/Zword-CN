@@ -575,6 +575,7 @@ impl ZwordApp {
             return;
         }
         eframe::set_value(storage, eframe::APP_KEY, &self.settings);
+        self.desk.save(storage);
         eframe::set_value(storage, LAYOUT_KEY, &self.layout);
         if self.options.attach.is_some() {
             return;

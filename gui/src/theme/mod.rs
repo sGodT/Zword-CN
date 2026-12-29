@@ -25,17 +25,41 @@ pub mod widgets;
 
 use egui::{Color32, Context, CornerRadius, FontId, Margin, Shadow, Stroke, Style, TextStyle};
 
-pub use palette::{DARK, Palette};
+pub use palette::{Palette, Scheme};
+// Keep the legacy field syntax for view code. This resolves on the UI
+// thread; test contexts on different threads never share a preference.
+pub struct CurrentPalette;
+pub const DARK: CurrentPalette = CurrentPalette;
+impl std::ops::Deref for CurrentPalette {
+    type Target = Palette;
+    fn deref(&self) -> &'static Palette {
+        palette()
+    }
+}
 
 /// The palette in use.
-pub const fn palette() -> &'static Palette {
-    &DARK
+pub fn palette() -> &'static Palette {
+    palette::active().colors()
+}
+
+pub fn set_scheme(ctx: &Context, scheme: Scheme) {
+    if scheme != palette::active() {
+        palette::activate(scheme);
+        ctx.set_theme(if scheme == Scheme::Paper {
+            egui::ThemePreference::Light
+        } else {
+            egui::ThemePreference::Dark
+        });
+        ctx.all_styles_mut(|style| style.visuals = visuals());
+        ctx.request_repaint();
+    }
 }
 
 /// Install fonts, text styles, spacing and colours. Both the dark and the
 /// light slot get the same classic dark style, and the theme is pinned to
 /// dark.
 pub fn install(ctx: &Context) {
+    palette::activate(Scheme::Classic);
     ctx.set_fonts(fonts::definitions());
     ctx.set_theme(egui::ThemePreference::Dark);
     ctx.all_styles_mut(apply);
@@ -109,9 +133,12 @@ pub fn code_size(ctx: &Context) -> f32 {
 
 /// The classic visuals.
 pub fn visuals() -> egui::Visuals {
-    let p = &DARK;
-    let mut v = egui::Visuals::dark();
-    v.dark_mode = true;
+    let p = palette();
+    let mut v = if palette::active() == Scheme::Paper {
+        egui::Visuals::light()
+    } else {
+        egui::Visuals::dark()
+    };
     v.override_text_color = None;
     v.weak_text_color = Some(p.text_weak);
     v.panel_fill = p.bg_panel;

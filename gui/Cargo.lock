@@ -4296,7 +4296,7 @@ dependencies = [
 
 [[package]]
 name = "zword-gui"
-version = "0.2.5"
+version = "1.0.0"
 dependencies = [
  "arboard",
  "base64",
@@ -4320,6 +4320,7 @@ dependencies = [
  "sha2",
  "socket2",
  "tempfile",
+ "ttf-parser",
  "windows-sys 0.61.2",
  "winit",
 ]

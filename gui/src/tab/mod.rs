@@ -739,6 +739,22 @@ impl Tab {
     pub fn engine(&self) -> Option<crate::mcp::client::ServerInfo> {
         self.worker.client().map(|client| client.info().clone())
     }
+
+    pub(crate) fn project_location(&self) -> Option<(u64, String)> {
+        self.bookmark_target()
+    }
+    pub(crate) fn project_goto(&mut self, address: u64) {
+        self.jump_to(address, None)
+    }
+    pub(crate) fn project_comment(&self) -> Option<&str> {
+        self.state
+            .view
+            .as_ref()?
+            .decompilation
+            .as_ref()?
+            .annotated_comment
+            .as_deref()
+    }
 }
 
 const PULSE_SECS: f32 = 2.0;

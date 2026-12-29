@@ -8,7 +8,7 @@
 use egui::{Button, Color32, Context, Response, RichText, Ui};
 
 use crate::mcp::tools::Status;
-use crate::theme::{self, DARK, text, tokens, widgets};
+use crate::theme::{self, palette::DARK, text, tokens, widgets};
 
 pub const CODE_BG: Color32 = DARK.bg_code;
 pub const DIVIDER: Color32 = DARK.line;

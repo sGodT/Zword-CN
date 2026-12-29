@@ -8,7 +8,7 @@ from urllib.request import urlopen
 from io import BytesIO
 
 ROOT = Path(__file__).resolve().parents[2]
-VERSION = "0.2.0-dev"
+VERSION = "1.0.0"
 ENGINE_URL = "https://github.com/sai2fast/zword/releases/download/v0.2.5/zword-v0.2.5-x86_64-pc-windows-msvc.zip"
 ENGINE_ZIP = "4e2518cd4dcf91865cba6732dd13a2447f99c79b7c43e81b143d1ae109327eb6"
 HASHES = {
@@ -81,6 +81,7 @@ def main():
     for doc in ("QUICKSTART.md", "UPSTREAM.md", "RELEASE.md", "CODEX.md"):
         contents[doc] = (ROOT / "docs" / "zh-CN" / doc).read_bytes()
     full = {**contents, **dict(engine(args.engine))}
+    full["Install-Zword-CN.ps1"] = (ROOT / "gui/scripts/Install-Zword-CN.ps1").read_bytes()
     args.out.mkdir(parents=True, exist_ok=False)
     base = f"Zword-CN-v{VERSION}-windows-x64"
     sums = write_zip(args.out, base, full)

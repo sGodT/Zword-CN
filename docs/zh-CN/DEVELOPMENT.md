@@ -2,6 +2,8 @@
 
 ## 代码位置
 
+项目清单、笔记和本机诊断在 gui/src/app/desk.rs 及其子模块中。PDF 导出复用内嵌字体和锁定的 ttf-parser。聊天历史和流式事件分别在 gui/src/tab/codex/history.rs 与 client.rs。Windows 安装脚本随完整包分发，使用 -CheckOnly 可仅校验解压内容。
+
 Codex 面板由 gui/src/tab/codex.rs 管理选区、请求与草稿，codex/client.rs 调用本机 CLI，codex/panel.rs 负责界面。自动化单元测试使用内存样例，不请求在线模型。验证真实会话时只使用授权的练习片段，检查停止、跨选区隔离和确认保存。
 
 | 路径 | 职责 |
@@ -24,7 +26,7 @@ $env:RUSTUP_TOOLCHAIN = '1.101.0-x86_64-pc-windows-gnu'
 rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal --component rustfmt,rust-docs
 Set-Location gui
 $gui = (Get-Location).Path
-$env:CARGO_ENCODED_RUSTFLAGS = @("--remap-path-prefix=$gui=/src/gui","--remap-path-prefix=$env:USERPROFILE=/build") -join [char]31
+$env:CARGO_ENCODED_RUSTFLAGS = @("-Clink-self-contained=yes","--remap-path-prefix=$gui=/src/gui","--remap-path-prefix=$env:USERPROFILE=/build") -join [char]31
 cargo fetch --locked
 cargo fmt --all --check
 cargo test --locked --offline --release
@@ -46,7 +48,7 @@ python scripts/package_cn.py --gui "$dest\gui" --out "$dest\release"
 Get-Content "$dest\release\SHA256SUMS"
 ```
 
-手动发布前检查中文路径、语言切换、打开样例、代码文本和 Codex 会话定位。请将两份压缩包和校验文件一起放到草稿，检查来源、版本号和未签名提示。仓库自带的上游发布流程面向上游引擎，社区版本使用 `cn-v0.1.0` 一类的标签。社区工作流只生成构建产物，不自动发布。
+手动发布前检查中文路径、语言切换、打开样例、代码文本和 Codex 会话定位。请将两份压缩包和校验文件一起放到草稿，检查来源、版本号和未签名提示。仓库自带的上游发布流程面向上游引擎，社区版本使用 `cn-v1.0.0` 一类的标签。社区工作流只生成构建产物，不自动发布。
 
 ## 贡献和同步
 
