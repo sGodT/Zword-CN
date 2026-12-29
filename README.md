@@ -4,7 +4,7 @@
 
 <h1 align="center">Zword-CN</h1>
 <p align="center">Windows x64 中文桌面社区版 · v5.0.0 · 基于 Zword 0.2.5</p>
-<p align="center"><a href="README_EN.md">English</a> · <a href="docs/zh-CN/USER-GUIDE.md">图文使用手册</a> · <a href="docs/zh-CN/QUICKSTART.md">快速上手</a> · <a href="docs/zh-CN/DEVELOPMENT.md">参与开发</a> · <a href="README.upstream.md">上游原文</a></p>
+<p align="center"><a href="README_EN.md">English</a> · <a href="docs/zh-CN/USER-GUIDE.md">图文使用手册</a> · <a href="docs/zh-CN/DEEPSEEK-HARNESS.md">DeepSeek Harness</a> · <a href="docs/zh-CN/QUICKSTART.md">快速上手</a> · <a href="docs/zh-CN/DEVELOPMENT.md">参与开发</a> · <a href="README.upstream.md">上游原文</a></p>
 
 Zword-CN 在 [sai2fast/zword](https://github.com/sai2fast/zword) 的基础上修改桌面界面，提供简体中文、English 和跟随系统三种语言选项。在同一个窗口里选择函数、阅读伪代码、对照反汇编，也可以把当前位置交给 Codex 继续解释。项目由社区独立维护。
 
@@ -34,6 +34,10 @@ Zword-CN 在 [sai2fast/zword](https://github.com/sai2fast/zword) 的基础上修
 - **笔记**。在打开的文件里选中位置，记录带分类的笔记。可以搜索、跳回同一文件的位置、回退笔记版本，也可以直接进入引擎的书签和标注编辑器。
 - **报告**。预览后导出 Markdown、离线 HTML 或带内嵌字体的 PDF。报告包含项目名、文件名和当前笔记。只有主动加入项目笔记的回答才会进入报告。
 - **外观和诊断**。可选石墨黑、午夜蓝、纸白。在连接诊断中查看本机 CLI、引擎、分析库和当前连接。安装与回退详见[发行说明](docs/zh-CN/RELEASE.md)。
+
+## DeepSeek Harness 联动
+
+在 Harness 里添加本机的 `zword-mcp.exe`，再从 Zword-CN 选择「文件 → 连接智能体会话」，即可对照同一练习文件。参阅[桌面端参数、Web 临时配置及验证步骤](docs/zh-CN/DEEPSEEK-HARNESS.md)。如果只需要在内嵌面板使用 DeepSeek API，可直接看[选区提问](docs/zh-CN/DEEPSEEK-HARNESS.md#内嵌面板直连-deepseek-api)。
 
 ## 内嵌 Codex 对话
 

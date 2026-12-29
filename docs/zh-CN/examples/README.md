@@ -10,6 +10,10 @@ gcc -O2 -c .\zword-demo.c -o .\zword-handbook-demo.o
 
 在 Zword-CN 按 Ctrl + O 选择生成的目标文件，找到 `add_seven`。参照[第一次练习](../USER-GUIDE.md#第一次练习)核对两个输入并导出已核实报告。
 
+## 从 DeepSeek Harness 打开样例
+
+将 [zword-dsh.patch.yml](zword-dsh.patch.yml) 和编译好的目标文件放在同一工作目录。按[接入指南](../DEEPSEEK-HARNESS.md)生成本机配置，核对程序路径与专用导入目录。模板使用占位符，不能直接启动。请保留个人配置在仓库之外。
+
 ## 试用本地检索与扩展
 
 以下文件仅用于演示，可以直接从源码目录导入。

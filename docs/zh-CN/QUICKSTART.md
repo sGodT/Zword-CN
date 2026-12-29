@@ -36,6 +36,10 @@ python -I -m venv $envPath
 
 打开文件后点击顶部 **Codex**，选择伪代码或汇编。核对预览后输入问题，按 Ctrl+Enter。勾选 **自动解释** 可让选区停留一秒后自动发送。点击 **生成注释 → 填入标注 → 保存** 可以记录中文说明。使用本机已登录的 Codex，选区、问题及相关对话会发给模型服务。详见同目录的 [CODEX.md](CODEX.md)。
 
+## 与 DeepSeek Harness 共用会话（可选）
+
+在 Harness 中把完整包的 `zword-mcp.exe` 添加为 stdio 服务。使用配套的 `--store`、`--import-root`、`--tools compact` 参数，保持服务运行，再从「文件 → 连接智能体会话」加入。详见 [Harness 桌面参数、Web 模板与练习](https://github.com/sGodT/Zword-CN/blob/cn/main/docs/zh-CN/DEEPSEEK-HARNESS.md)。下节的 TOML 配置仅供 Codex 使用。
+
 ## 与外部 Codex 共用会话（可选）
 
 已经配置 Zword MCP 的电脑可以直接复用。让 Codex 先在同一个对话中读取你允许的样例，再在 Zword-CN 里选 **文件 → 连接智能体会话**，找到对应会话。连接后让 Codex 定位到某个函数，然后从 GUI 选择几行，点 **询问 AI**，把剪贴板里的会话、文件标识和坐标粘贴回该对话。此按钮只复制提示词，不会自动发送文件或调用模型。

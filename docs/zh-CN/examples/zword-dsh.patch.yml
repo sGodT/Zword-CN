@@ -1,0 +1,18 @@
+# Windows / DeepSeek Harness Web. Replace __LOCALAPPDATA__ before use.
+# Use a dedicated samples folder. This file contains no model credentials.
+- insert:
+    - id: mcp-zword-cn
+      name: '@deepseek-ai/dsh-mcp-manager/server'
+      config:
+        serverName: zword
+        transport: stdio
+        command: '__LOCALAPPDATA__\Programs\Zword-CN\zword-mcp.exe'
+        args:
+          - '--store'
+          - '__LOCALAPPDATA__\zword-cn\dsh-guide\store'
+          - '--import-root'
+          - '__LOCALAPPDATA__\zword-cn\dsh-guide\samples'
+          - '--tools'
+          - 'compact'
+        env:
+          ZWORD_STATE_DIR: '__LOCALAPPDATA__\zword'

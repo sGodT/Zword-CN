@@ -29,6 +29,10 @@ Use Projects to group file references, keep categorized notes with revision hist
 3. Second opinion sends the selection to two chosen models. The extra review option sends both answer excerpts back to the primary model. Check the provider before enabling it. Review and mark notes as verified, then export from Dashboard.
 4. Check the local package against SHA256SUMS in Connection check. Only use artifacts and manifests obtained from a trusted release. Setup supports `--check-backup` and `--rollback` after an in-place upgrade. Rollback prompts before restoring the backed-up application. Back up your profile separately. The Windows binaries are unsigned.
 
+## DeepSeek Harness
+
+The [Chinese setup guide](docs/zh-CN/DEEPSEEK-HARNESS.md) covers desktop settings, an optional Web profile overlay and a tested sample. Harness starts the local Zword MCP server. Attach Zword-CN to that session to follow along. The embedded DeepSeek API option uses separate credentials.
+
 ## Embedded Codex panel
 
 Click Codex on the toolbar after opening a file. Select pseudocode or assembly, review the preview, and ask a question with Ctrl+Enter. Replies are in Simplified Chinese. Optional automatic explanations send a stable selection after one second. The comment action opens an editable draft for explicit review and saving. The default provider requires a signed-in local Codex CLI. Optional providers include Ollama, LM Studio, OpenAI API and DeepSeek API. Choose a provider and enter its model ID. Cloud API providers use their corresponding OPENAI_API_KEY or DEEPSEEK_API_KEY environment variable. JSON prompt extensions are disabled on import and only fill in the draft question. Selected code, location, the question and recent matching turns are sent to the model service. See [the panel guide](docs/zh-CN/CODEX.md).
