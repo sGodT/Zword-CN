@@ -13,11 +13,13 @@ Codex 面板由 gui/src/tab/codex.rs 管理选区、请求与草稿，codex/clie
 | `gui/src/model.rs` 与 `gui/src/views/settings.rs` | 保存语言和应用设置 |
 | `gui/src/theme/fonts.rs` | 比例字体与等宽字体的中文回退 |
 | `gui/src/tab/input.rs` | 复制只含已校验会话标识、文件标识与位置的提示词 |
-| `gui/scripts/notices.rs` 与 `package_cn.py` | 提取实际依赖声明、核验字体与二进制、生成两套 ZIP |
+| `gui/scripts/notices.rs` 与 `package_cn.py` | 提取实际依赖声明、核验字体与二进制、生成两套 ZIP 和完整安装程序 |
 
 新增译文时在两份 JSON 中加入同一个稳定键名。只将界面自身定义的字符串传给 `crate::i18n::tr`。动态内容传给 `render`，使用具名占位符。禁止将翻译用作命令 ID、会话字段、快捷键定义或二进制数据。缺少译文时显示英文。尽量只修改 GUI 工作区，避免在同步上游时改动引擎。
 
 ## 在 Windows x64 上构建
+
+Windows 安装程序使用系统 .NET Framework 4.x 的 64 位 csc.exe 编译 gui/scripts/Setup.cs，内嵌完整包并在构建后执行 --check-only。
 
 使用 Rust GNU 1.101.0、MinGW-w64 工具（含 windres、dlltool、gcc、strip）和 Python 3.10 以上版本。先将工具加入当前终端 PATH。以下命令在仓库根目录的 PowerShell 运行。使用独立工具链，保留上游引擎工具链配置。
 
@@ -48,7 +50,7 @@ python scripts/package_cn.py --gui "$dest\gui" --out "$dest\release"
 Get-Content "$dest\release\SHA256SUMS"
 ```
 
-手动发布前检查中文路径、语言切换、打开样例、代码文本和 Codex 会话定位。请将两份压缩包和校验文件一起放到草稿，检查来源、版本号和未签名提示。仓库自带的上游发布流程面向上游引擎，社区版本使用 `cn-v1.0.0` 一类的标签。社区工作流只生成构建产物，不自动发布。
+手动发布前检查中文路径、语言切换、打开样例、代码文本和 Codex 会话定位。请将安装程序、两份压缩包和校验文件一起放到草稿，检查来源、版本号和未签名提示。仓库自带的上游发布流程面向上游引擎，社区版本使用 `cn-v2.0.0` 一类的标签。社区工作流只生成构建产物，不自动发布。
 
 ## 贡献和同步
 

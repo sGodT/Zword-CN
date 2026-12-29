@@ -3,8 +3,10 @@
 use super::*;
 use crate::i18n::tr;
 use crate::theme::{DARK, text, widgets};
+mod compare;
 mod controls;
 mod report;
+mod updates;
 
 const KEY: &str = "zword-cn.projects.v1";
 #[derive(Default, Clone, Serialize, Deserialize)]
@@ -29,6 +31,8 @@ struct Note {
     category: String,
     body: String,
     previous: Vec<String>,
+    #[serde(default)]
+    color: usize,
 }
 impl Note {
     fn edit(&mut self, new: &str) {
@@ -88,6 +92,10 @@ impl Library {
 pub(super) struct Desk {
     pub(super) visible: bool,
     data: Library,
+    pub(super) tools: crate::tab::Toolkit,
+    comparison: compare::Comparison,
+    updates: updates::Check,
+    color: usize,
     page: usize,
     name: String,
     search: String,
@@ -102,9 +110,11 @@ pub(super) struct Desk {
 impl Desk {
     pub(super) fn restore(&mut self, storage: &dyn eframe::Storage) {
         self.data = eframe::get_value(storage, KEY).unwrap_or_default();
+        self.tools = eframe::get_value(storage, "cn.tools.v2").unwrap_or_default();
         self.data.repair();
     }
     pub(super) fn save(&self, storage: &mut dyn eframe::Storage) {
+        eframe::set_value(storage, "cn.tools.v2", &self.tools);
         eframe::set_value(storage, KEY, &self.data)
     }
     pub(super) fn open(&mut self, page: usize) {
@@ -112,6 +122,38 @@ impl Desk {
         self.page = page;
         self.status.clear();
         self.checks.clear();
+    }
+    pub(super) fn add_reply(
+        &mut self,
+        file: String,
+        binary: String,
+        address: u64,
+        label: String,
+        body: String,
+    ) {
+        self.data.repair();
+        let file = file
+            .rsplit(['/', '\\'])
+            .next()
+            .unwrap_or_default()
+            .to_owned();
+        self.data.projects[self.data.selected].notes.insert(
+            0,
+            Note {
+                file,
+                binary,
+                address,
+                label,
+                body,
+                category: tr("AI reply").to_owned(),
+                previous: vec![],
+                color: 2,
+            },
+        );
+        self.open(1);
+        self.edit = None;
+        self.search.clear();
+        self.status = tr("Reply added to project notes.").to_owned();
     }
     fn switch(&mut self) {
         self.removed = None;
@@ -151,7 +193,7 @@ fn workspace_renders_in_all_schemes_at_narrow_widths() {
             text::caption("Caption").color_override(),
             Some(scheme.colors().text_muted)
         );
-        for page in 0..4 {
+        for page in 0..6 {
             app.desk.open(page);
             let mut output = ctx.run_ui(
                 egui::RawInput {
@@ -182,6 +224,8 @@ impl ZwordApp {
         let project = &d.data.projects[d.data.selected];
         let title = project.name.clone();
         let count = project.notes.len();
+        let mut action = None;
+        let mut calls = false;
         let connected = self
             .tabs
             .get(self.active)
@@ -193,22 +237,53 @@ impl ZwordApp {
                     .inner_margin(egui::Margin::symmetric(9, 4)),
             )
             .show(ui, |ui| {
+                ui.spacing_mut().button_padding = egui::vec2(9., 5.);
+                ui.spacing_mut().item_spacing = egui::vec2(5., 4.);
                 ui.horizontal_wrapped(|ui| {
                     if ui
-                        .button(text::header(tr("Projects")).color(DARK.observed))
+                        .add(
+                            egui::Button::new(text::header(tr("Projects")).color(DARK.bg_code))
+                                .fill(DARK.observed)
+                                .corner_radius(4.),
+                        )
                         .clicked()
                     {
                         d.open(0);
                     }
-                    ui.add(egui::Label::new(text::ui(&title)).truncate())
-                        .on_hover_text(&title);
+                    ui.add(
+                        egui::Label::new(text::ui(if title.chars().count() > 16 {
+                            format!("{}…", title.chars().take(15).collect::<String>())
+                        } else {
+                            title.clone()
+                        }))
+                        .truncate(),
+                    )
+                    .on_hover_text(&title);
                     widgets::vrule(ui);
                     if ui.button(format!("{}  {count}", tr("Notes"))).clicked() {
                         d.open(1);
                     }
+                    widgets::vrule(ui);
+                    if ui.button(tr("Compare files")).clicked() {
+                        d.open(4);
+                    }
+                    if ui.button(tr("Call map")).clicked() {
+                        calls = true;
+                    }
+                    if ui.button(tr("Control flow")).clicked() {
+                        action = Some(Command::GraphInMainView)
+                    }
+                    if ui.button(tr("Search")).clicked() {
+                        action = Some(Command::Search)
+                    }
+                    widgets::vrule(ui);
                     if ui.button(tr("Export report")).clicked() {
                         d.open(3);
                     }
+                    if ui.button(tr("Extensions")).clicked() {
+                        d.open(5);
+                    }
+                    widgets::vrule(ui);
                     if ui
                         .button(
                             text::ui(if connected {
@@ -228,6 +303,14 @@ impl ZwordApp {
                     }
                 });
             });
+        if let Some(tab) = self.tabs.get_mut(self.active) {
+            if calls {
+                tab.show_call_map(ui.ctx())
+            }
+            if let Some(cmd) = action {
+                tab.run_command(ui.ctx(), cmd);
+            }
+        }
     }
     pub(super) fn desk_window(&mut self, ctx: &egui::Context) {
         if !self.desk.visible {
@@ -256,9 +339,16 @@ impl ZwordApp {
                     });
                 });
                 ui.horizontal_wrapped(|ui| {
-                    for (i, name) in ["Projects", "Notes", "Connection check", "Export report"]
-                        .into_iter()
-                        .enumerate()
+                    for (i, name) in [
+                        "Projects",
+                        "Notes",
+                        "Connection check",
+                        "Export report",
+                        "Compare files",
+                        "Extensions",
+                    ]
+                    .into_iter()
+                    .enumerate()
                     {
                         if ui.selectable_value(&mut d.page, i, tr(name)).changed() {
                             d.status.clear();
@@ -271,7 +361,7 @@ impl ZwordApp {
                     .max_height((ctx.content_rect().height() - 195.).clamp(110., 475.))
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());
-                        if d.page != 2 {
+                        if !matches!(d.page, 2 | 4 | 5) {
                             let old = d.data.selected;
                             ui.horizontal_wrapped(|ui| {
                                 for (idx, project) in d.data.projects.iter().enumerate() {
@@ -286,6 +376,8 @@ impl ZwordApp {
                             0 => d.files(ui, &self.tabs, self.active, &mut action),
                             1 => d.notes(ui, tab, &mut action),
                             2 => d.diagnostics(ui, tab, &self.settings, &self.options, &mut action),
+                            4 => d.comparison.show(ui, &self.tabs, self.active, &mut action),
+                            5 => d.tools.manage(ui),
                             _ => d.report(ui),
                         }
                     });

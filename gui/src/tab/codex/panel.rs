@@ -24,7 +24,13 @@ impl Tab {
         }
     }
 
-    pub(crate) fn codex_panel(&mut self, ui: &mut Ui, save_chat: bool, store: &str) {
+    pub(crate) fn codex_panel(
+        &mut self,
+        ui: &mut Ui,
+        save_chat: bool,
+        store: &str,
+        tools: &mut Toolkit,
+    ) {
         self.codex.rect = None;
         if !self.codex.visible {
             return;
@@ -38,21 +44,72 @@ impl Tab {
         let editable = !self.details.annotation.open && !self.details.annotation.saving;
         let uid = self.uid;
         let mut insert = None;
-        let max = (ui.available_width() * 0.46).clamp(280.0, 600.0);
-        let response = egui::Panel::right("zword-cn.codex")
-            .resizable(true)
-            .min_size(280.0)
-            .max_size(max)
-            .default_size(366.0_f32.min(max))
-            .frame(Frame::NONE.fill(DARK.bg_panel).inner_margin(tokens::S5))
-            .show(ui, |ui| {
-                ui.push_id(("codex_chat", uid), |ui| {
-                    ui.set_min_height(ui.available_height());
-                    ui.spacing_mut().item_spacing.y = tokens::S3;
-                    self.codex.draw(ui, source, editable, &mut insert);
-                });
+        let max = (ui.available_width() * 0.48).clamp(300.0, 660.0);
+        let dock = if ui.available_width() < 690. {
+            studio::Dock::Floating
+        } else {
+            tools.dock
+        };
+        let mut content = |ui: &mut Ui| {
+            ui.push_id(("codex_chat", uid), |ui| {
+                ui.set_min_height(ui.available_height());
+                ui.spacing_mut().item_spacing.y = tokens::S3;
+                if ui.available_height() < 565. {
+                    egui::ScrollArea::vertical()
+                        .id_salt("short_assistant")
+                        .show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            ui.set_max_height(635.);
+                            self.codex.draw(ui, source, editable, &mut insert, tools);
+                        });
+                } else {
+                    self.codex.draw(ui, source, editable, &mut insert, tools);
+                }
             });
-        self.codex.rect = Some(response.response.rect);
+        };
+        let rect = if dock == studio::Dock::Floating {
+            egui::Window::new(tr("Code assistant"))
+                .id(egui::Id::unique("cn.float.assistant"))
+                .collapsible(false)
+                .resizable(true)
+                .default_size(egui::vec2(375., 635.))
+                .min_size(egui::vec2(285., 290.))
+                .show(ui.ctx(), &mut content)
+                .map(|r| r.response.rect)
+        } else {
+            let panel = if dock == studio::Dock::Left {
+                egui::Panel::left("zword-cn.codex.left")
+            } else {
+                egui::Panel::right("zword-cn.codex")
+            };
+            Some(
+                panel
+                    .resizable(true)
+                    .min_size(300.0)
+                    .max_size(max)
+                    .default_size(378.0_f32.min(max))
+                    .frame(Frame::NONE.fill(DARK.bg_panel).inner_margin(tokens::S5))
+                    .show(ui, &mut content)
+                    .response
+                    .rect,
+            )
+        };
+        self.codex.rect = rect;
+        if let Some((src, name)) = self.codex.studio.rename.take()
+            && editable
+            && self.codex_source().as_ref() == Some(&src)
+            && studio::identifier(&name)
+        {
+            let target = AnnotationTarget::Function(src.function);
+            self.open_editor(target.clone(), EditorFields::Name, None);
+            if self.details.annotation.target() == Some(&target) {
+                self.details.annotation.suggest_name(name.trim());
+                widgets::flash(ui.ctx(), tr("Review the function name before saving."));
+            }
+        }
+        if let Some(address) = self.codex.studio.jump.take() {
+            self.project_goto(address);
+        }
         if let Some((source, answer)) = insert {
             if self.stage_codex_comment(&source, &answer) {
                 widgets::flash(ui.ctx(), tr("Review the comment and choose Save."));
@@ -70,9 +127,57 @@ impl Chat {
         source: Option<&Source>,
         editable: bool,
         insert: &mut Option<(Source, String)>,
+        tools: &mut Toolkit,
     ) {
         ui.horizontal(|ui| {
-            ui.label(text::title("Codex"));
+            let grip = ui
+                .add(
+                    Label::new(text::title(self.studio.provider.label()))
+                        .sense(egui::Sense::drag()),
+                )
+                .on_hover_text(tr("Drag to an edge to dock or to the center to float."));
+            if grip.drag_stopped()
+                && let Some(pos) = ui.ctx().pointer_latest_pos()
+            {
+                let r = ui.ctx().content_rect();
+                tools.dock = if pos.x < r.left() + r.width() * 0.25 {
+                    studio::Dock::Left
+                } else if pos.x > r.right() - r.width() * 0.25 {
+                    studio::Dock::Right
+                } else {
+                    studio::Dock::Floating
+                };
+            }
+            ui.menu_button(tr("Model"), |ui| {
+                ui.set_max_width(285.);
+                ui.add_enabled_ui(self.pending.is_none(), |ui| {
+                    for p in Provider::ALL {
+                        if ui
+                            .selectable_value(&mut self.studio.provider, p, p.label())
+                            .changed()
+                        {
+                            self.studio.model.clear();
+                            self.auto = false;
+                            self.due = None;
+                        }
+                    }
+                    if self.studio.provider != Provider::Codex {
+                        ui.label(tr("Model ID"));
+                        ui.add(
+                            TextEdit::singleline(&mut self.studio.model)
+                                .char_limit(120)
+                                .desired_width(175.),
+                        );
+                        let (url, key) = self.studio.provider.endpoint();
+                        ui.add(Label::new(text::code_meta(url)).wrap());
+                        if let Some(name) = key {
+                            ui.label(name);
+                        }
+                    }
+                });
+                widgets::rule(ui);
+                tools.dock_buttons(ui);
+            });
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if ui
                     .add(widgets::action("×"))
@@ -112,7 +217,11 @@ impl Chat {
             let status = if self.archive.failed {
                 "History not saved"
             } else if self.archive.enabled {
-                "Local history"
+                if cfg!(windows) {
+                    "Encrypted history"
+                } else {
+                    "Local history"
+                }
             } else {
                 "Memory only"
             };
@@ -122,7 +231,37 @@ impl Chat {
                 DARK.text_weak
             }));
         });
-        let can_send = source.is_some_and(|s| !s.clipped) && self.pending.is_none();
+        ui.horizontal_wrapped(|ui| {
+            if ui
+                .selectable_label(self.studio.whole, tr("Whole function"))
+                .clicked()
+            {
+                self.studio.whole = !self.studio.whole;
+                self.auto = false;
+                self.due = None;
+                ui.ctx().request_repaint();
+            }
+            tools.templates(ui, &mut self.question, &mut self.focus);
+            ui.toggle_value(&mut self.studio.browsing, tr("Chat tools"));
+        });
+        if self.studio.browsing {
+            self.filters(ui, source);
+        }
+        let ready = self.studio.provider == Provider::Codex || !self.studio.model.trim().is_empty();
+        if self.studio.provider != Provider::Codex {
+            ui.add(
+                Label::new(
+                    text::caption(if ready {
+                        &self.studio.model
+                    } else {
+                        tr("Enter a model ID under Model.")
+                    })
+                    .color(if ready { DARK.observed } else { DARK.warn }),
+                )
+                .truncate(),
+            );
+        }
+        let can_send = ready && source.is_some_and(|s| !s.clipped) && self.pending.is_none();
         Frame::NONE
             .fill(DARK.bg_code)
             .inner_margin(tokens::S4)
@@ -166,12 +305,12 @@ impl Chat {
                 }
             });
         ui.horizontal_wrapped(|ui|{
-            for (mode,label) in [(Mode::Explain,tr("Explain selection")),(Mode::Comment,tr("Generate comment"))] {
+            for (mode,label) in [(if self.studio.whole{Mode::Summary}else{Mode::Explain},if self.studio.whole{tr("Summarize function")}else{tr("Explain selection")}),(Mode::Comment,tr("Generate comment")),(Mode::Rename,tr("Suggest name"))] {
                 if ui.add_enabled(can_send,Button::new(text::ui(label))).clicked() && let Some(s)=source {
                     self.submit(ui.ctx(),s,mode,label);
                 }
             }
-            if ui.checkbox(&mut self.auto,text::ui(tr("Auto-explain"))).on_hover_text(tr("After one second on a selection, send it to Codex. Closing the panel stops this.")).changed(){
+            if !self.studio.whole && self.studio.provider==Provider::Codex && ui.checkbox(&mut self.auto,text::ui(tr("Auto-explain"))).on_hover_text(tr("After one second on a selection, send it to Codex. Closing the panel stops this.")).changed(){
                 self.observed=None;
                 self.due=None;
                 ui.ctx().request_repaint();
@@ -179,7 +318,9 @@ impl Chat {
         });
         ui.add(
             Label::new(
-                text::caption(if self.auto {
+                text::caption(if self.studio.provider != Provider::Codex {
+                    tr("Sends the preview and question to the selected model.")
+                } else if self.auto {
                     tr("Auto-explain is on. Selected lines are sent to Codex after a pause.")
                 } else {
                     tr("Requests send the displayed code and your question to Codex.")
@@ -290,14 +431,15 @@ impl Chat {
                 }
             }
         }
-        for turn in &self.history {
-            if self.only_current && source != Some(&turn.request.source) {
+        let mut favorite = None;
+        for (index, turn) in self.history.iter().enumerate() {
+            if !self.matches(turn, source) {
                 continue;
             }
             let same = Some(&turn.request.source) == source;
             bubble(ui, &turn.request);
             ui.horizontal(|ui| {
-                ui.label(text::header("Codex").color(DARK.observed));
+                ui.label(text::header(turn.request.provider.label()).color(DARK.observed));
                 if !same {
                     ui.label(text::caption(tr("Earlier selection")).color(DARK.text_muted));
                 }
@@ -312,7 +454,33 @@ impl Chat {
             });
             match &turn.answer {
                 Ok(answer) => {
-                    ui.add(Label::new(text::ui(answer)).wrap().selectable(true));
+                    studio::render(ui, answer, &mut self.studio.jump);
+                    ui.horizontal_wrapped(|ui| {
+                        if ui
+                            .selectable_label(turn.request.favorite, tr("Favorite"))
+                            .clicked()
+                        {
+                            favorite = Some(index);
+                        }
+                        if ui
+                            .small_button(tr("Send to notes"))
+                            .on_hover_text(tr("Project notes are stored as plain text."))
+                            .clicked()
+                        {
+                            self.studio.note = Some((turn.request.source.clone(), answer.clone()));
+                        }
+                        if turn.request.mode == Mode::Rename
+                            && ui
+                                .add_enabled(
+                                    same && editable && studio::identifier(answer),
+                                    Button::new(tr("Review name")),
+                                )
+                                .clicked()
+                        {
+                            self.studio.rename =
+                                Some((turn.request.source.clone(), answer.clone()));
+                        }
+                    });
                     if turn.request.mode == Mode::Comment {
                         let src = &turn.request.source;
                         let title = if let Some(address) = src.target {
@@ -339,7 +507,9 @@ impl Chat {
                     ui.add(Label::new(text::ui(failure_text(*error)).color(DARK.warn)).wrap());
                     if ui
                         .add_enabled(
-                            same && self.pending.is_none(),
+                            same && self.pending.is_none()
+                                && self.studio.provider == turn.request.provider
+                                && self.studio.model.trim() == turn.request.model,
                             Button::new(text::ui(tr("Retry"))),
                         )
                         .clicked()
@@ -349,6 +519,10 @@ impl Chat {
                 }
             }
             ui.add_space(tokens::S5);
+        }
+        if let Some(i) = favorite {
+            self.history[i].request.favorite = !self.history[i].request.favorite;
+            self.archive.save(&self.history);
         }
         if let Some(p) = &self.pending {
             bubble(ui, &p.request);
@@ -360,7 +534,7 @@ impl Chat {
                 ui.spinner();
                 ui.label(text::caption(format!(
                     "{}  {} s",
-                    tr("Waiting for Codex"),
+                    p.request.provider.label(),
                     p.start.elapsed().as_secs()
                 )));
             });
@@ -384,6 +558,9 @@ fn bubble(ui: &mut Ui, req: &Request) {
 
 fn failure_text(error: Failure) -> &'static str {
     tr(match error {
+        Failure::ApiKey => "Set the provider API key in your environment and restart.",
+        Failure::Model => "Enter a model ID under Model.",
+        Failure::Provider => "Request failed. Check the selected model, service and system curl.",
         Failure::Missing => {
             "Codex CLI not found. Install Codex or set ZWORD_CODEX_PATH to the full path of its executable."
         }

@@ -1,6 +1,8 @@
 // theme-lint: 0
 //! One isolated Codex CLI request. Credentials stay with the installed CLI.
 //! Neither the question nor binary-derived text is interpolated into a command.
+mod provider;
+pub(super) use provider::Provider;
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
@@ -14,6 +16,9 @@ use std::time::{Duration, Instant};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Failure {
+    Model,
+    Provider,
+    ApiKey,
     Missing,
     Launch,
     Login,
@@ -33,7 +38,12 @@ pub(super) struct Task {
 }
 
 impl Task {
-    pub(super) fn start(ctx: egui::Context, prompt: String) -> Result<Self, Failure> {
+    pub(super) fn start(
+        ctx: egui::Context,
+        prompt: String,
+        provider: Provider,
+        model: String,
+    ) -> Result<Self, Failure> {
         let (send, receive) = mpsc::channel();
         let cancel = Arc::new(AtomicBool::new(false));
         let flag = cancel.clone();
@@ -42,13 +52,17 @@ impl Task {
         std::thread::Builder::new()
             .name("zword-codex".into())
             .spawn(move || {
-                let result = run(&prompt, &flag, |body| {
-                    if let Ok(mut buffer) = output.lock() {
-                        buffer.clear();
-                        buffer.push_str(body);
-                    }
-                    ctx.request_repaint();
-                });
+                let result = if provider != Provider::Codex {
+                    provider::request(provider, &model, &prompt, &flag)
+                } else {
+                    run(&prompt, &flag, |body| {
+                        if let Ok(mut buffer) = output.lock() {
+                            buffer.clear();
+                            buffer.push_str(body);
+                        }
+                        ctx.request_repaint();
+                    })
+                };
                 if send.send(result).is_ok() {
                     ctx.request_repaint();
                 }

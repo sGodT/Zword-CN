@@ -165,6 +165,12 @@ impl AnnotationEditor {
         self.fields
     }
 
+    /// Fill only an editable draft, never commit it.
+    pub(crate) fn suggest_name(&mut self, name: &str) {
+        self.rename = name.to_owned();
+        self.select_all = true;
+    }
+
     /// The text of the name field.
     pub fn name_text(&self) -> &str {
         &self.rename

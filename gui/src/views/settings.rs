@@ -472,7 +472,7 @@ fn contents(ui: &mut Ui, draft: &mut Settings, overrides: Overrides<'_>) {
         crate::i18n::tr("Save Codex chats on this computer"),
     );
     ui.label(text::caption(crate::i18n::tr(
-        "Includes selected code and answers. Disabled in private sessions.",
+        "Windows protects saved chats for this account. Private sessions do not save chats.",
     )));
     ui.horizontal(|ui| {
         ui.label(text::ui(crate::i18n::tr("Language")));

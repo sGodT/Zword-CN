@@ -93,9 +93,9 @@ impl ZwordApp {
         let available = ui.available_height();
         let rows = self.settings.recent.len().min(8) + self.sessions.len();
         let height = if rows == 0 {
-            327.0
+            390.0
         } else {
-            375.0 + rows as f32 * 26.0
+            438.0 + rows as f32 * 26.0
         };
         let inset = ((available - height) * 0.43).max(0.0);
         egui::ScrollArea::vertical()
@@ -138,7 +138,14 @@ impl ZwordApp {
                 .font(fonts::sans_semibold(29.0))
                 .color(DARK.text_strong),
         );
-        ui.label(text::code_meta("v1.0.0    /    Zword 0.2.5").color(DARK.observed));
+        ui.label(
+            text::code_meta(concat!(
+                "v",
+                env!("CARGO_PKG_VERSION"),
+                "    /    Zword 0.2.5"
+            ))
+            .color(DARK.observed),
+        );
         ui.label(text::caption(crate::i18n::tr(
             "Unofficial community edition based on sai2fast/zword",
         )));
@@ -174,7 +181,7 @@ impl ZwordApp {
             .color(DARK.text_muted),
         );
         ui.add_space(tokens::S3);
-        let width = ui.available_width().min(300.);
+        let width = ui.available_width().min(356.);
         let gap = 8.;
         ui.allocate_ui_with_layout(
             egui::vec2(width, 32.),
@@ -188,6 +195,21 @@ impl ZwordApp {
                     widgets::focus_ring(ui, &response);
                     if response.clicked() {
                         self.desk.open(page);
+                    }
+                }
+            },
+        );
+        ui.allocate_ui_with_layout(
+            egui::vec2(width, 35.),
+            egui::Layout::left_to_right(egui::Align::Center),
+            |ui| {
+                ui.spacing_mut().item_spacing.x = gap;
+                for (page, label) in [(3, "Project reports"), (5, "Templates and layout")] {
+                    let b = egui::Button::new(text::ui(crate::i18n::tr(label))).corner_radius(5.);
+                    let response = ui.add_sized([(width - gap) * 0.5, 30.], b);
+                    widgets::focus_ring(ui, &response);
+                    if response.clicked() {
+                        self.desk.open(page)
                     }
                 }
             },
@@ -722,7 +744,12 @@ impl eframe::App for ZwordApp {
                 ui,
                 self.settings.save_chat && !self.settings.private_session,
                 &store,
+                &mut self.desk.tools,
             );
+            if let Some((binary, address, label, body)) = tab.take_reply_note() {
+                self.desk
+                    .add_reply(tab.label(), binary, address, label, body);
+            }
             // The code pane keeps MIN_CENTER: the side panes shrink, then
             // fold, before it narrows.
             let plan = pane_layout::plan(&ctx, ui.available_width(), tab.has_inspector());

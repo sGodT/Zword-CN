@@ -3,6 +3,9 @@
 mod client;
 mod history;
 mod panel;
+mod protect;
+mod studio;
+pub(crate) use studio::Toolkit;
 #[cfg(test)]
 mod tests;
 
@@ -10,7 +13,7 @@ use super::{DetailPanel, Tab, function_entry, panes::Pane, select::CodePane};
 use crate::i18n::tr;
 use crate::mcp::tools::AnnotationTarget;
 use crate::views::annotation::EditorFields;
-use client::{Failure, Task};
+use client::{Failure, Provider, Task};
 use egui::{Pos2, Rect};
 use std::time::{Duration, Instant};
 
@@ -44,15 +47,29 @@ impl Source {
 
 impl Tab {
     fn codex_source(&self) -> Option<Source> {
+        self.read_source(self.codex.studio.whole)
+    }
+    fn read_source(&self, whole: bool) -> Option<Source> {
         if self.pinned_has_keys() {
             return None;
         }
         let view = self.state.view.as_ref()?;
         let binary = self.binary_id()?.to_owned();
         let function = function_entry(view);
-        let range = self.nav.select.range.filter(|r| self.range_is_current(*r));
+        let range = self
+            .nav
+            .select
+            .range
+            .filter(|r| !whole && self.range_is_current(*r));
         let pane = match range {
             Some(r) => r.pane,
+            None if whole => {
+                if view.lines().is_empty() {
+                    CodePane::Disassembly
+                } else {
+                    CodePane::Pseudocode
+                }
+            }
             None => match self.panes.focus {
                 Pane::Inspector if self.details.panel == DetailPanel::Disassembly => {
                     CodePane::Disassembly
@@ -87,7 +104,7 @@ impl Tab {
                 let picked = range
                     .map(|r| (r.anchor.min(r.end) as usize, r.anchor.max(r.end) as usize))
                     .or_else(|| {
-                        (self.panes.focus == Pane::Pseudocode)
+                        (!whole && self.panes.focus == Pane::Pseudocode)
                             .then_some(view.selected_line)
                             .flatten()
                             .map(|i| (i, i))
@@ -114,7 +131,8 @@ impl Tab {
                 let all = &view.instructions;
                 let picked = if let Some(r) = range {
                     Some(self.instruction_indices(r)?)
-                } else if self.panes.focus == Pane::Inspector
+                } else if !whole
+                    && self.panes.focus == Pane::Inspector
                     && let Some(address) = view.selected_instruction
                 {
                     let index = all.iter().position(|i| i.address == address)?;
@@ -176,9 +194,17 @@ enum Mode {
     Ask,
     Explain,
     Comment,
+    Summary,
+    Rename,
 }
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Request {
+    #[serde(default)]
+    provider: Provider,
+    #[serde(default)]
+    model: String,
+    #[serde(default)]
+    favorite: bool,
     source: Source,
     mode: Mode,
     question: String,
@@ -194,7 +220,7 @@ struct Pending {
 }
 
 fn prompt(request: &Request, history: &[Exchange]) -> String {
-    let prior:Vec<_>=history.iter().rev().filter(|turn|turn.request.source==request.source)
+    let prior:Vec<_>=history.iter().rev().filter(|turn|turn.request.source==request.source && turn.request.provider==request.provider && turn.request.model==request.model)
         .filter_map(|turn|{
             let a=turn.answer.as_ref().ok()?;
             Some(serde_json::json!({"question":turn.request.question,"answer":a.chars().take(1400).collect::<String>()}))
@@ -212,6 +238,12 @@ fn prompt(request: &Request, history: &[Exchange]) -> String {
         Mode::Explain => {
             "用简体中文概括选区的作用，再说明关键的数据变化、条件或返回值。最多 200 字。"
         }
+        Mode::Summary => {
+            "用简体中文概括整个函数的用途、参数、返回值和可见副作用。简短列出依据和不确定之处。"
+        }
+        Mode::Rename => {
+            "只返回一个可读的英文 snake_case 函数名，长度不超过 64，不带 Markdown 或任何其他文字。若依据不足返回 unknown。"
+        }
         Mode::Comment => {
             "只输出一条可以贴入分析工具的简体中文注释，简明描述这段代码的行为。单行、最多 90 字，不加注释符号、标题、引号、Markdown 或前言。"
         }
@@ -223,6 +255,7 @@ fn prompt(request: &Request, history: &[Exchange]) -> String {
 
 #[derive(Default)]
 pub(super) struct Chat {
+    studio: studio::Studio,
     archive: history::Archive,
     only_current: bool,
     confirm_clear: bool,
@@ -271,11 +304,19 @@ impl Chat {
         self.due = None;
         self.scroll = true;
         let request = Request {
+            provider: self.studio.provider,
+            model: self.studio.model.trim().to_owned(),
+            favorite: false,
             mode,
             source: source.clone(),
             question: question.trim().to_owned(),
         };
-        match Task::start(ctx.clone(), prompt(&request, &self.history)) {
+        match Task::start(
+            ctx.clone(),
+            prompt(&request, &self.history),
+            request.provider,
+            request.model.clone(),
+        ) {
             Ok(task) => {
                 self.pending = Some(Pending {
                     request,
@@ -293,7 +334,12 @@ impl Chat {
             self.due = None;
         }
         if self.history.len() >= HISTORY_LIMIT {
-            self.history.remove(0);
+            let index = self
+                .history
+                .iter()
+                .position(|t| !t.request.favorite)
+                .unwrap_or(0);
+            self.history.remove(index);
         }
         let answer = answer.map(|mut body| {
             if request.mode == Mode::Comment {
@@ -346,6 +392,27 @@ impl Chat {
 }
 
 impl Tab {
+    pub(crate) fn take_reply_note(&mut self) -> Option<(String, u64, String, String)> {
+        let (source, answer) = self.codex.studio.note.take()?;
+        if self.binary_id() != Some(source.binary.as_str()) {
+            return None;
+        }
+        let label = source.title();
+        Some((
+            source.binary,
+            source.target.unwrap_or(source.function),
+            label,
+            answer,
+        ))
+    }
+
+    pub(crate) fn show_call_map(&mut self, ctx: &egui::Context) {
+        self.details
+            .set_ref_mode(crate::views::inspection::RefMode::Calls);
+        self.run_command(ctx, crate::menu::Command::Panel(DetailPanel::References));
+        self.details.calls.diagram = true;
+    }
+
     pub(crate) fn codex_executable() -> Option<std::path::PathBuf> {
         client::locate()
     }

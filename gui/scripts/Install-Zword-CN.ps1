@@ -3,7 +3,7 @@
 [CmdletBinding()]
 param([switch]$NoShortcuts, [switch]$CheckOnly)
 $ErrorActionPreference = 'Stop'
-$version = '1.0.0'
+$version = '2.0.0'
 $programs = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Programs'
 $current = Join-Path $programs 'Zword-CN'
 $exe = Join-Path $current 'zword-gui.exe'
@@ -53,19 +53,36 @@ foreach ($name in @('zword-gui.exe','zword-mcp.exe','zword.exe','LICENSE','NOTIC
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination $stage -Recurse
 }
 Test-ZwordBundle $stage
+function Move-ZwordDirectory([string]$From, [string]$To) {
+    foreach ($value in @($From,$To)) {
+        $root = [IO.Path]::GetFullPath($value)
+        if ([IO.Path]::GetDirectoryName($root) -ne [IO.Path]::GetFullPath($programs) -or
+            [IO.Path]::GetFileName($root) -notmatch '^Zword-CN(\.(stage|backup)-[a-f0-9]{32})?$') {throw 'Invalid installation path'}
+    }
+    for ($retry = 0; $retry -lt 12; $retry++) {
+        if (Test-Path -LiteralPath $To) {throw "Destination exists: $To"}
+        try {
+            [IO.Directory]::Move($From,$To)
+            return
+        } catch {
+            if ($retry -eq 11 -or ($_.Exception.GetBaseException().HResult -band 65535) -notin 5,32,33) {throw}
+            Start-Sleep -Milliseconds ([Math]::Min(1000, [int](50 * [Math]::Pow(2, $retry))))
+        }
+    }
+}
 $swapped = $false
 try {
     if (Test-Path -LiteralPath $current) {
-        Move-Item -LiteralPath $current -Destination $backup
+        Move-ZwordDirectory $current $backup
         Write-Output "Retained previous version: $backup"
     }
-    Move-Item -LiteralPath $stage -Destination $current
+    Move-ZwordDirectory $stage $current
     $swapped = $true
     Test-ZwordBundle $current
 } catch {
-    if ($swapped) { Move-Item -LiteralPath $current -Destination $stage }
+    if ($swapped) { Move-ZwordDirectory $current $stage }
     if ((Test-Path -LiteralPath $backup) -and !(Test-Path -LiteralPath $current)) {
-        Move-Item -LiteralPath $backup -Destination $current
+        Move-ZwordDirectory $backup $current
     }
     throw
 }

@@ -1,7 +1,7 @@
 # Modified for Zword-CN: read the Windows UI locale.
 [package]
 name = "zword-gui"
-version = "1.0.0"
+version = "2.0.0"
 edition = "2024"
 publish = false
 description = "Desktop client for zword-mcp over stdio and same-user sessions."
@@ -79,6 +79,7 @@ windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
     "Win32_Globalization",
     "Win32_Security",
+    "Win32_Security_Cryptography",
     "Win32_Security_Authorization",
     "Win32_Storage_FileSystem",
     "Win32_Storage_Packaging_Appx",

@@ -30,6 +30,7 @@ use crate::views::inspection::DetailPanel;
 mod annotate;
 mod changes;
 mod codex;
+pub(crate) use codex::Toolkit;
 mod decompile;
 #[cfg(test)]
 mod document_retry;

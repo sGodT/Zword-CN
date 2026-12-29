@@ -3,7 +3,16 @@ use zword_gui::paths::TITLE;
 
 #[test]
 fn preview_identity_and_user_instructions_match_the_release() {
-    assert_eq!(TITLE, "Zword-CN 1.0.0 (Zword 0.2.5)");
+    assert_eq!(TITLE, "Zword-CN 2.0.0 (Zword 0.2.5)");
+    let version = env!("CARGO_PKG_VERSION");
+    assert!(
+        include_str!("../scripts/Setup.cs").contains(&format!("Zword-CN-v{version}-windows-x64"))
+    );
+    assert!(include_str!("../scripts/package_cn.py").contains(&format!("VERSION = \"{version}\"")));
+    assert!(
+        include_str!("../scripts/Install-Zword-CN.ps1")
+            .contains(&format!("$version = '{version}'"))
+    );
     let readme = include_str!("../README.md");
     for term in [
         "Windows",

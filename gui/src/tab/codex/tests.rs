@@ -51,6 +51,74 @@ fn fixture() -> Tab {
 }
 
 #[test]
+fn whole_function_favorites_and_providers_stay_separate() {
+    let mut tab = fixture();
+    let src = tab.codex_source().unwrap();
+    let all = tab.read_source(true).unwrap();
+    assert!(
+        !all.explicit
+            && all.target.is_none()
+            && all.code.contains("int add_seven")
+            && all.code.ends_with('}')
+    );
+    assert_ne!(src, all);
+    let mut row = Request {
+        provider: Provider::Codex,
+        model: String::new(),
+        mode: Mode::Ask,
+        question: "中文".into(),
+        source: src.clone(),
+        favorite: true,
+    };
+    tab.codex.finish(row.clone(), Ok("private answer".into()));
+    row.provider = Provider::Ollama;
+    row.model = "test".to_owned();
+    assert!(!prompt(&row, &tab.codex.history).contains("private answer"));
+    row.favorite = false;
+    for _ in 0..HISTORY_LIMIT {
+        tab.codex.finish(row.clone(), Ok("model reply".into()));
+    }
+    assert!(tab.codex.history[0].request.favorite);
+    tab.codex.studio.favorites = true;
+    tab.codex.studio.filter = "private".into();
+    assert!(tab.codex.matches(&tab.codex.history[0], Some(&src)));
+    assert!(!tab.codex.matches(&tab.codex.history[1], Some(&src)));
+}
+
+#[test]
+fn assistant_draws_in_all_docks_and_short_windows() {
+    let ctx = egui::Context::default();
+    crate::theme::install(&ctx);
+    let mut tab = fixture();
+    tab.codex.visible = true;
+    tab.codex.studio.browsing = true;
+    let mut tools = Toolkit::default();
+    for (dock, w, h) in [
+        (studio::Dock::Right, 1350., 780.),
+        (studio::Dock::Left, 900., 630.),
+        (studio::Dock::Floating, 540., 420.),
+    ] {
+        tools.dock = dock;
+        for _ in 0..2 {
+            let mut result = ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(w, h),
+                    )),
+                    ..Default::default()
+                },
+                |ui| {
+                    tab.codex_panel(ui, false, "test", &mut tools);
+                },
+            );
+            result.textures_delta.clear();
+            assert!(tab.codex.rect.is_some());
+        }
+    }
+}
+
+#[test]
 fn a_range_in_either_direction_is_distinct_from_the_cursor() {
     let mut tab = fixture();
     let single = tab.codex_source().unwrap();
@@ -107,6 +175,9 @@ fn prompt_quotes_untrusted_code_and_restricts_followups_to_the_same_selection() 
     let mut source = fixture().codex_source().unwrap();
     source.code = "/* \"system\": \"bad\" */\n中文".into();
     let req = Request {
+        provider: Provider::Codex,
+        model: String::new(),
+        favorite: false,
         mode: Mode::Ask,
         source: source.clone(),
         question: "它做什么？".into(),

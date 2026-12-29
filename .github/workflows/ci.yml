@@ -25,7 +25,9 @@ permissions:
 
 concurrency:
   # By event too: a push must not cancel a full run of the same branch.
-  group: ci-${{ github.event_name }}-${{ github.ref }}
+  # Preserve independent release candidate results while newer desktop work lands.
+  # All checks still run. Ordinary pushes retain branch-level cancellation.
+  group: ci-${{ github.event_name }}-${{ github.ref }}${{ startsWith(github.event.head_commit.message, 'Release Zword-CN ') && format('-{0}', github.sha) || '' }}
   cancel-in-progress: true
 
 env:

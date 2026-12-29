@@ -152,6 +152,13 @@ impl Desk {
                         .char_limit(32)
                         .desired_width(120.),
                 );
+                for (i, title) in ["General", "Verified", "Review", "Question"]
+                    .into_iter()
+                    .enumerate()
+                {
+                    let color = [DARK.observed, DARK.ok, DARK.warn, DARK.text_strong][i];
+                    ui.selectable_value(&mut self.color, i, text::caption(tr(title)).color(color));
+                }
                 if let Some(body) = tab.project_comment()
                     && ui.button(tr("Append function comment")).clicked()
                 {
@@ -191,6 +198,7 @@ impl Desk {
                         address,
                         label,
                         category: self.category.trim().into(),
+                        color: self.color,
                         body: std::mem::take(&mut self.draft),
                         previous: vec![],
                     },
@@ -227,7 +235,15 @@ impl Desk {
                     ui.label(
                         text::header(format!("{}   {:#x}", n.file, n.address)).color(DARK.observed),
                     );
-                    ui.label(text::caption(&n.category));
+                    let i = n.color.min(3);
+                    ui.label(
+                        text::caption(format!(
+                            "{}  {}",
+                            tr(["General", "Verified", "Review", "Question"][i]),
+                            n.category
+                        ))
+                        .color([DARK.observed, DARK.ok, DARK.warn, DARK.text_strong][i]),
+                    );
                     if ui
                         .add_enabled(
                             binary == Some(n.binary.as_str()),
@@ -301,6 +317,7 @@ impl Desk {
                 "https://github.com/sGodT/Zword-CN/releases",
             );
         });
+        self.updates.show(ui);
         if ui.button(tr("Run checks")).clicked() || self.checks.is_empty() {
             self.checks.clear();
             let configured = options.server.as_deref().or_else(|| {
@@ -370,6 +387,7 @@ fn notes_and_projects_round_trip_without_changing_engine_data() {
         category: "记录".into(),
         body: "原文".into(),
         previous: vec![],
+        color: 0,
     };
     n.edit("第二版");
     assert!(n.matches("0x23") && n.matches("DEMO") && n.matches("记录"));

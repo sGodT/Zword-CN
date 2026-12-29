@@ -2,13 +2,16 @@
 import argparse
 import hashlib
 import re
+import os
+import subprocess
+import tempfile
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 from urllib.request import urlopen
 from io import BytesIO
 
 ROOT = Path(__file__).resolve().parents[2]
-VERSION = "1.0.0"
+VERSION = "2.0.0"
 ENGINE_URL = "https://github.com/sai2fast/zword/releases/download/v0.2.5/zword-v0.2.5-x86_64-pc-windows-msvc.zip"
 ENGINE_ZIP = "4e2518cd4dcf91865cba6732dd13a2447f99c79b7c43e81b143d1ae109327eb6"
 HASHES = {
@@ -86,6 +89,24 @@ def main():
     base = f"Zword-CN-v{VERSION}-windows-x64"
     sums = write_zip(args.out, base, full)
     sums += write_zip(args.out, base + "-gui-only", contents)
+    if os.name == "nt":
+        dest = args.out / f"{base}-setup.exe"
+        compiler = Path(os.environ["SystemRoot"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+        with tempfile.TemporaryDirectory() as stage:
+            sign = Path(stage) / "full.sha256"
+            sign.write_text(sums.splitlines()[0], encoding="ascii")
+            subprocess.run([str(compiler), "/nologo", "/target:winexe", "/platform:x64",
+                            "/optimize+", "/codepage:65001", "/reference:System.IO.Compression.dll",
+                            "/reference:System.IO.Compression.FileSystem.dll",
+                            "/reference:System.Windows.Forms.dll", "/reference:Microsoft.CSharp.dll",
+                            f"/win32icon:{ROOT / 'gui/assets/zword-cn.ico'}",
+                            f"/resource:{args.out / (base + '.zip')},full.zip",
+                            f"/resource:{sign},full.sha256",
+                            f"/out:{dest}", str(ROOT / "gui/scripts/Setup.cs")], check=True)
+        check = subprocess.run([str(dest.resolve()), "--check-only"], capture_output=True, timeout=120)
+        if check.returncode:
+            raise ValueError(f"Setup verification failed: {check.stderr[:1024]!r}")
+        sums += f"{digest(dest.read_bytes())}  {dest.name}\n"
     (args.out / "SHA256SUMS").write_text(sums, encoding="ascii", newline="\n")
     print(sums, end="")
 

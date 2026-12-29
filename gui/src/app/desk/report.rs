@@ -4,7 +4,7 @@ mod pdf;
 
 fn summary(p: &Project) -> String {
     let mut lines = vec![
-        format!("Zword-CN 1.0.0   /   {}", p.name),
+        format!("Zword-CN {}   /   {}", env!("CARGO_PKG_VERSION"), p.name),
         String::new(),
         format!("{}  ·  {}", tr("Files"), p.files.len()),
     ];

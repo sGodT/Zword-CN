@@ -58,7 +58,8 @@ impl Archive {
     }
     fn load(&mut self, binary: &str, history: &mut Vec<Exchange>) -> Result<(), ()> {
         if let Some(bytes) = self.read()? {
-            let rows: Vec<(Request, String)> = serde_json::from_slice(&bytes).map_err(|_| ())?;
+            let rows: Vec<(Request, String)> =
+                serde_json::from_slice(&protect::open(&bytes)?).map_err(|_| ())?;
             if rows.len() > HISTORY_LIMIT
                 || rows
                     .iter()
@@ -71,6 +72,12 @@ impl Archive {
                 request,
                 answer: Ok(body),
             }));
+            // A successfully loaded legacy JSON archive is migrated atomically.
+            // A rejected, stale or unreadable archive is never overwritten.
+            #[cfg(windows)]
+            if bytes.first() == Some(&b'[') && self.enabled {
+                self.write(history)?;
+            }
         }
         Ok(())
     }
@@ -87,7 +94,7 @@ impl Archive {
             .iter()
             .filter_map(|e| e.answer.as_ref().ok().map(|v| (&e.request, v)))
             .collect::<Vec<_>>();
-        let bytes = serde_json::to_vec(&rows).map_err(|_| ())?;
+        let bytes = protect::seal(&serde_json::to_vec(&rows).map_err(|_| ())?)?;
         if bytes.len() > 4 * 1024 * 1024 {
             return Err(());
         }
@@ -125,7 +132,10 @@ fn archive_is_opt_in_and_detects_stale_writes() {
     archive.enabled = true;
     archive.save(&[]);
     assert!(!archive.failed);
-    assert_eq!(std::fs::read(&path).unwrap(), b"[]");
+    assert_eq!(
+        protect::open(&std::fs::read(&path).unwrap()).unwrap(),
+        b"[]"
+    );
     let entry = Exchange {
         request: Request {
             source: Source {
@@ -137,6 +147,9 @@ fn archive_is_opt_in_and_detects_stale_writes() {
                 clipped: false,
                 explicit: true,
             },
+            provider: Provider::Codex,
+            model: String::new(),
+            favorite: false,
             mode: Mode::Ask,
             question: "返回值？".into(),
         },
@@ -147,6 +160,15 @@ fn archive_is_opt_in_and_detects_stale_writes() {
     assert!(archive.load("different", &mut recovered).is_err());
     archive.load("a", &mut recovered).unwrap();
     assert_eq!(recovered[0].answer.as_deref(), Ok("七"));
+    #[cfg(windows)]
+    {
+        let legacy = serde_json::to_vec(&[(&recovered[0].request, "七")]).unwrap();
+        std::fs::write(&path, &legacy).unwrap();
+        let mut migrated = Vec::new();
+        archive.load("a", &mut migrated).unwrap();
+        assert_eq!(migrated[0].answer.as_deref(), Ok("七"));
+        assert_ne!(std::fs::read(&path).unwrap(), legacy);
+    }
     std::fs::write(&path, "external").unwrap();
     archive.save(&[]);
     assert!(archive.failed);

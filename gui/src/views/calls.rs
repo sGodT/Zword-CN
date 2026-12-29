@@ -324,6 +324,7 @@ pub fn tree_keys(ui: &Ui, focused: bool) -> Vec<Arrow> {
 
 /// The Calls sub tab: a tree each way from one root.
 pub struct CallTrees {
+    pub(crate) diagram: bool,
     binary: Option<(u64, String)>,
     root: Option<u64>,
     /// The root follows the open function (until a row is followed).
@@ -339,6 +340,7 @@ impl Default for CallTrees {
             binary: None,
             root: None,
             implicit: true,
+            diagram: false,
             direction: CallDirection::Outgoing,
             outgoing: Tree::new(CallDirection::Outgoing),
             incoming: Tree::new(CallDirection::Incoming),
@@ -478,6 +480,8 @@ impl CallTrees {
             );
             return None;
         };
+        ui.toggle_value(&mut self.diagram, crate::i18n::tr("Call map"));
+        let diagram = self.diagram;
         let direction = self.direction;
         let tree = self.tree_mut();
         let (mut rows, mut wanted) = tree.rows(root);
@@ -511,6 +515,70 @@ impl CallTrees {
         };
         let names: Vec<(String, Option<String>)> =
             (0..rows.len()).map(|index| view.name(index)).collect();
+        if diagram && ui.available_height() > 165.0 {
+            let mut pick = None;
+            let rows_shown = rows.len().min(80);
+            let h = (ui.available_height() * 0.38).clamp(90., 270.);
+            egui::ScrollArea::both()
+                .id_salt("call_diagram")
+                .max_height(h)
+                .show(ui, |ui| {
+                    let origin = ui.cursor().min;
+                    let mut parents = std::collections::HashMap::new();
+                    for (idx, row) in rows.iter().take(rows_shown).enumerate() {
+                        let pos =
+                            origin + egui::vec2(6. + row.depth as f32 * 131., idx as f32 * 37.);
+                        let b = egui::Rect::from_min_size(pos, egui::vec2(114., 29.));
+                        if row.depth > 0
+                            && !row.id.path.is_empty()
+                            && let Some(&start) = parents.get(&row.id.path[..row.id.path.len() - 1])
+                        {
+                            let start: egui::Pos2 = start;
+                            let end = b.left_center();
+                            let mid = egui::pos2(end.x - 9., start.y);
+                            let bend = egui::pos2(mid.x, end.y);
+                            let stroke = egui::Stroke::new(1.4, DARK.observed);
+                            ui.painter().line_segment([start, mid], stroke);
+                            ui.painter().line_segment([mid, bend], stroke);
+                            ui.painter().line_segment([bend, end], stroke);
+                            let (tip, sign) = if direction == CallDirection::Outgoing {
+                                (end, -1.)
+                            } else {
+                                (start, 1.)
+                            };
+                            for y in [-3., 3.] {
+                                ui.painter()
+                                    .line_segment([tip, tip + egui::vec2(sign * 5., y)], stroke);
+                            }
+                        }
+                        if !row.id.meta {
+                            parents.insert(row.id.path.clone(), b.right_center());
+                        }
+                        let label = &names[idx].0;
+                        let response = ui
+                            .put(
+                                b,
+                                egui::Button::new(text::code_meta(label))
+                                    .selected(idx == 0)
+                                    .truncate(),
+                            )
+                            .on_hover_text(label);
+                        if response.clicked() {
+                            pick = Some(idx);
+                        }
+                    }
+                });
+            if rows.len() > rows_shown {
+                ui.label(text::caption(crate::i18n::tr(
+                    "Map shows the first 80 rows. Use the tree for more.",
+                )));
+            }
+            if let Some(idx) = pick
+                && let Some(action) = view.follow(idx)
+            {
+                return Some(action);
+            }
+        }
         let measure = Measure::new(ui);
         let digits = list_digits(
             cx.addr_width,
