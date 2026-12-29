@@ -1,12 +1,16 @@
 # Zword-CN 快速入门
 
-Zword-CN 5.0.0 是基于 sai2fast/zword 0.2.5 的非官方中文桌面版，适用于 Windows x64。只处理你有权分析的文件。
+Zword-CN 5.1.0 是基于 sai2fast/zword 0.2.5 的非官方中文桌面版，适用于 Windows x64。只处理你有权分析的文件。
 
 第一次使用建议先看[图文使用手册](https://github.com/sGodT/Zword-CN/blob/cn/main/docs/zh-CN/USER-GUIDE.md)。手册包含可编译样例、代码助手操作、批量任务、快捷键和恢复演练。
 
 ## 安装或升级
 
 核对 SHA256SUMS，先关闭旧版，再双击以 `-setup.exe` 结尾的安装程序。也可以按下方步骤使用便携版。旧程序目录会保留。旧版启用过聊天保存时，请在升级前备份配置，旧程序无法读取迁移后的加密聊天。
+
+## 5.1 MCP 中心
+
+在启动页点击 **MCP 中心 → 运行本机自检**，检查握手与工具清单。若需接入外部客户端，在 **客户端配置** 选择格式和专用样本目录，核对后导出。完成客户端设置，再到 **智能体会话** 连接。详见随安装包提供的 [MCP 使用指南](MCP.md)。
 
 ## 5.0 项目工作区
 
@@ -106,8 +110,8 @@ ZWORD_STATE_DIR = 'C:\Users\YOUR_NAME\AppData\Local\zword'
 3. 使用独立安装程序从旧的完整安装升级时，安装程序保留原目录，并在用户 Programs 下记录最近备份及三个程序文件的 SHA-256。退出软件，在安装程序所在文件夹中打开 PowerShell，运行下面的命令。第一条只校验记录，第二条会显示确认窗口。完成后保留被替换的版本。配置和项目数据不会自动回退，升级前应另存配置目录。
 
 ```powershell
-.\Zword-CN-v5.0.0-windows-x64-setup.exe --check-backup
-.\Zword-CN-v5.0.0-windows-x64-setup.exe --rollback
+.\Zword-CN-v5.1.0-windows-x64-setup.exe --check-backup
+.\Zword-CN-v5.1.0-windows-x64-setup.exe --rollback
 ```
 
 便携包和 PowerShell 安装脚本不创建这种回退记录。保留其旧目录和配置备份，按需手动恢复。

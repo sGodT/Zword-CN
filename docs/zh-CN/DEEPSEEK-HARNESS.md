@@ -1,6 +1,6 @@
 # 用 DeepSeek Harness 连接 Zword-CN
 
-适用于 Windows x64。本文用 DeepSeek Harness（简称 DSH）0.4.0-rc.2、Zword-CN 5.0.0 和 zword-mcp 0.2.5 验证。练习只读取自己编译的加七样例，无需运行目标文件。
+适用于 Windows x64。本文用 DeepSeek Harness（简称 DSH）0.4.0-rc.2、Zword-CN 5.0.0 / 5.1.0 和 zword-mcp 0.2.5 验证。练习只读取自己编译的加七样例，无需运行目标文件。
 
 | 你需要的效果 | 选哪条路径 | 在哪边提问 |
 | --- | --- | --- |
@@ -67,6 +67,10 @@ Get-ChildItem -LiteralPath $root -Force
 ## 方式二　从 PowerShell 启动 Harness Web
 
 这条路径在本机实测过。它使用 `--patch` 为本次启动添加一项服务，保留已有服务器清单。先阅读 [YAML 模板](examples/zword-dsh.patch.yml)，确认命令仅启动预期的本机程序。已有同名服务时避免重复添加。
+
+### 用 5.1 的 MCP 中心导出
+
+打开 [MCP 中心](MCP.md)，运行本机自检，选择 **客户端配置 → DeepSeek Harness Web · YAML**。选择上面准备的样本目录，确认路径后将文件导出为 `zword.yml`。在保存该文件的文件夹打开 PowerShell，执行 `$patch = (Resolve-Path -LiteralPath '.\zword.yml').Path`，然后直接跳到[启动与停用](#启动与停用)。下次使用时同样指向自己保存的文件。下面的模板方式可以跳过。
 
 ### 生成本机配置
 

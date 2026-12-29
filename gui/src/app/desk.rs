@@ -6,6 +6,7 @@ use crate::theme::{DARK, text, widgets};
 mod compare;
 mod controls;
 mod dashboard;
+mod hub;
 mod memory;
 mod report;
 mod surface;
@@ -123,6 +124,7 @@ impl Library {
 
 #[derive(Default)]
 pub(super) struct Desk {
+    hub: hub::Hub,
     pub(super) visible: bool,
     pins: surface::Pins,
     data: Library,
@@ -215,6 +217,8 @@ impl Desk {
 }
 
 enum Action {
+    Attach(String),
+    Diagnostics,
     Open(Vec<PathBuf>),
     Go(String, u64),
     Command(Command),
@@ -243,7 +247,7 @@ fn workspace_renders_in_all_schemes_at_narrow_widths() {
             text::caption("Caption").color_override(),
             Some(scheme.colors().text_muted)
         );
-        for page in 0..9 {
+        for page in 0..11 {
             app.desk.open(page);
             let mut output = ctx.run_ui(
                 egui::RawInput {
@@ -423,7 +427,7 @@ impl ZwordApp {
                         )
                         .clicked()
                     {
-                        d.open(2);
+                        d.open(10);
                     }
                 });
             });
@@ -480,6 +484,7 @@ impl ZwordApp {
                                 "Workspace layout",
                                 "Dashboard",
                                 "Knowledge graph",
+                                "MCP center",
                             ]
                             .into_iter()
                             .enumerate()
@@ -496,7 +501,7 @@ impl ZwordApp {
                     .max_height((ctx.content_rect().height() - 195.).clamp(110., 475.))
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());
-                        if !matches!(d.page, 2 | 4 | 5 | 7) {
+                        if !matches!(d.page, 2 | 4 | 5 | 7 | 10) {
                             let old = d.data.selected;
                             ui.horizontal_wrapped(|ui| {
                                 for (idx, project) in d.data.projects.iter().enumerate() {
@@ -511,6 +516,14 @@ impl ZwordApp {
                             }
                         }
                         match d.page {
+                            10 => d.hub.show(
+                                ui,
+                                tab,
+                                &self.settings,
+                                &self.options,
+                                &self.sessions,
+                                &mut action,
+                            ),
                             0 => d.files(ui, &self.tabs, self.active, &mut action),
                             1 => d.notes(ui, tab, &mut action),
                             2 => d.diagnostics(ui, tab, &self.settings, &self.options, &mut action),
@@ -531,6 +544,8 @@ impl ZwordApp {
             d.visible = false;
         }
         match action {
+            Some(Action::Attach(id)) => self.attach(id),
+            Some(Action::Diagnostics) => self.desk.open(2),
             Some(Action::Open(files)) => self.open_many(files),
             Some(Action::Go(id, addr)) => {
                 if let Some(i) = self.tabs.iter().position(|t| t.binary_id() == Some(&id)) {

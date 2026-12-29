@@ -3,14 +3,22 @@
 </p>
 
 <h1 align="center">Zword-CN</h1>
-<p align="center">Windows x64 中文桌面社区版 · v5.0.0 · 基于 Zword 0.2.5</p>
-<p align="center"><a href="README_EN.md">English</a> · <a href="docs/zh-CN/USER-GUIDE.md">图文使用手册</a> · <a href="docs/zh-CN/DEEPSEEK-HARNESS.md">DeepSeek Harness</a> · <a href="docs/zh-CN/QUICKSTART.md">快速上手</a> · <a href="docs/zh-CN/DEVELOPMENT.md">参与开发</a> · <a href="README.upstream.md">上游原文</a></p>
+<p align="center">Windows x64 中文桌面社区版 · v5.1.0 · 基于 Zword 0.2.5</p>
+<p align="center"><a href="README_EN.md">English</a> · <a href="docs/zh-CN/USER-GUIDE.md">图文使用手册</a> · <a href="docs/zh-CN/MCP.md">MCP 中心</a> · <a href="docs/zh-CN/DEEPSEEK-HARNESS.md">DeepSeek Harness</a> · <a href="docs/zh-CN/QUICKSTART.md">快速上手</a> · <a href="docs/zh-CN/DEVELOPMENT.md">参与开发</a> · <a href="README.upstream.md">上游原文</a></p>
 
 Zword-CN 在 [sai2fast/zword](https://github.com/sai2fast/zword) 的基础上修改桌面界面，提供简体中文、English 和跟随系统三种语言选项。在同一个窗口里选择函数、阅读伪代码、对照反汇编，也可以把当前位置交给 Codex 继续解释。项目由社区独立维护。
 
 ![5.0 中文工作台显示文件对比、调用关系图、函数列表、加七示例和实际指令](docs/zh-CN/cn-v5-workspace.png)
 
-## 5.0.0 工作台
+## 5.1.0 MCP 中心
+
+- **MCP 中心**。从启动页检查本机引擎、筛选 compact 工具、连接智能体会话，也可通过 `--mcp-center` 直达。
+- **配置导出**。选择专用样本目录，预览并导出 Codex TOML、DeepSeek Harness Web YAML 或 mcpServers JSON。保留客户端原始配置，拒绝覆盖已有文件。
+- **本机自检**。临时分析库只用于握手和工具清单检查。可以复制不含路径和会话标识的摘要。安装包内含中文操作说明 `MCP.md`。
+
+[按步骤接入外部客户端](docs/zh-CN/MCP.md) · [检查会话和工具调用](docs/zh-CN/MCP.md#第三步验证客户端与桌面联动)
+
+## 工作台
 
 [跟着截图读懂第一个函数并导出报告](docs/zh-CN/USER-GUIDE.md#第一次练习) · [本地检索练习](docs/zh-CN/USER-GUIDE.md#检索项目资料) · [备份与恢复](docs/zh-CN/USER-GUIDE.md#备份与恢复) · [常见问题](docs/zh-CN/USER-GUIDE.md#常见问题)
 
@@ -47,7 +55,7 @@ Zword-CN 在 [sai2fast/zword](https://github.com/sai2fast/zword) 的基础上修
 
 ## 从打开文件到询问 Codex
 
-1. **选择安装包。** 可双击独立安装程序 `Zword-CN-v5.0.0-windows-x64-setup.exe`，或选择完整包 `Zword-CN-v5.0.0-windows-x64.zip`。已有 0.2.5 引擎时可选 `-gui-only.zip`。核对 `SHA256SUMS` 后解压，双击 `zword-gui.exe`。二进制未经代码签名。可在本仓库的 Releases 页面查看已公开的版本，或[从源码构建](docs/zh-CN/DEVELOPMENT.md)。
+1. **选择安装包。** 可双击独立安装程序 `Zword-CN-v5.1.0-windows-x64-setup.exe`，或选择完整包 `Zword-CN-v5.1.0-windows-x64.zip`。已有 0.2.5 引擎时可选 `-gui-only.zip`。核对 `SHA256SUMS` 后解压，双击 `zword-gui.exe`。二进制未经代码签名。可在本仓库的 Releases 页面查看已公开的版本，或[从源码构建](docs/zh-CN/DEVELOPMENT.md)。
 2. **切换语言。** 在首页下拉框选择简体中文，或通过 **文件 → 设置 → 外观 → 语言** 更改。程序会记住选择。默认界面配置与原版分开，使用同一分析库时双方仍可看到已保存的分析结果。
 3. **查看代码。** 用 Ctrl+O 打开获授权的样例。选择左侧函数，对照中间的伪代码与右侧原始指令。上图中的 `add_seven` 保留英文符号，右侧可以核对加七操作。
 4. **连接外部 Codex 会话（可选）。** 配置 Zword MCP 后，在 **文件 → 连接智能体会话** 选择当前会话。选中代码，点击 **询问 AI**，检查并把定位提示词粘贴到同一对话。详见[配置示例](docs/zh-CN/QUICKSTART.md)。

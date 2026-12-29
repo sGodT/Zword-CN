@@ -314,6 +314,10 @@ impl Desk {
         options: &LaunchOptions,
         action: &mut Option<Action>,
     ) {
+        if ui.button(tr("MCP center")).clicked() {
+            self.open(10);
+            return;
+        }
         ui.label(text::caption(tr(
             "Local checks only. No code is sent and no account is queried.",
         )));

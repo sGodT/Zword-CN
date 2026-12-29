@@ -491,7 +491,12 @@ impl Drop for ServerProcess {
 impl McpClient {
     /// Spawn the server and complete the MCP handshake.
     pub fn start(config: ServerConfig) -> Result<Self, String> {
-        Self::launch(config, None, true, None)
+        Self::launch(config, None, true, None, false)
+    }
+
+    /// Isolated client check, using the same tool preset as exported clients.
+    pub(crate) fn start_probe(config: ServerConfig) -> Result<Self, String> {
+        Self::launch(config, None, false, None, true)
     }
 
     /// Connect to a registered owner-local peer without taking ownership of
@@ -536,7 +541,7 @@ impl McpClient {
             import_root: stage.root().to_path_buf(),
             jobs,
         };
-        Self::launch(config, Some(stage), local_session, Some(current))
+        Self::launch(config, Some(stage), local_session, Some(current), false)
     }
 
     fn launch(
@@ -544,11 +549,15 @@ impl McpClient {
         import: Option<StagedImport>,
         local_session: bool,
         current: Option<&dyn Fn() -> bool>,
+        compact: bool,
     ) -> Result<Self, String> {
         if current.is_some_and(|current| !current()) {
             return Err("import superseded".into());
         }
         let mut command = Command::new(&config.executable);
+        if compact {
+            command.args(["--tools", "compact"]);
+        }
         command
             .args(config.args())
             .stdin(Stdio::piped())

@@ -3,7 +3,7 @@
 [CmdletBinding()]
 param([switch]$NoShortcuts, [switch]$CheckOnly)
 $ErrorActionPreference = 'Stop'
-$version = '5.0.0'
+$version = '5.1.0'
 $programs = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Programs'
 $current = Join-Path $programs 'Zword-CN'
 $exe = Join-Path $current 'zword-gui.exe'
@@ -49,7 +49,7 @@ $backup = Join-Path $programs "Zword-CN.backup-$suffix"
 $stage = Join-Path $programs "Zword-CN.stage-$suffix"
 New-Item -ItemType Directory -Path $stage | Out-Null
 foreach ($name in @('zword-gui.exe','zword-mcp.exe','zword.exe','LICENSE','NOTICES.md','THIRD-PARTY-NOTICES.txt',
-    'fonts','engine-notices','DEPENDENCIES.tsv','COPYRIGHT-library.html','CODEX.md','QUICKSTART.md','RELEASE.md','UPSTREAM.md','Install-Zword-CN.ps1')) {
+    'fonts','engine-notices','DEPENDENCIES.tsv','COPYRIGHT-library.html','CODEX.md','MCP.md','QUICKSTART.md','RELEASE.md','UPSTREAM.md','Install-Zword-CN.ps1')) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination $stage -Recurse
 }
 Test-ZwordBundle $stage

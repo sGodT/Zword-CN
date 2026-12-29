@@ -1,8 +1,16 @@
-# Zword-CN v5.0.0 · Windows x64
+# Zword-CN v5.1.0 · Windows x64
 
 社区桌面版基于 [sai2fast/zword v0.2.5](https://github.com/sai2fast/zword/releases/tag/v0.2.5)，命令行、分析引擎和 MCP 协议继续使用上游 0.2.5。
 
 ## 本次升级
+
+- **MCP 中心**。从启动页检查本机引擎、筛选 compact 工具、连接智能体会话，也可通过 `--mcp-center` 直达。
+- **配置导出**。选择专用样本目录，预览并导出 Codex TOML、DeepSeek Harness Web YAML 或 mcpServers JSON。保留客户端原始配置，拒绝覆盖已有文件。
+- **本机自检**。临时分析库只用于握手和工具清单检查。可以复制不含路径和会话标识的摘要。安装包内含中文操作说明 `MCP.md`。
+
+参阅 [MCP 中心使用指南](https://github.com/sGodT/Zword-CN/blob/cn/main/docs/zh-CN/MCP.md)。从 v5.0 升级时先退出程序并备份配置，已有外部客户端配置可以继续使用。引擎自检不会验证模型账号与外部客户端设置。
+
+## v5.0 已有功能
 
 - **v4.1 项目与队列**。不同文件的批量任务可在后台继续，失败后保留当前段。启用保存后可恢复队列，继续前需要确认。项目有独立标识，支持复制、归档、恢复和加密导入导出。
 - **v4.5 阅读助手**。用本机词向量和关键词检索资料，预览项目背景、已核实笔记和引用。模型菜单可分配主模型、复核、本地摘要和报告角色，显示估算用量与费用。
@@ -26,9 +34,9 @@
 
 | 文件 | 使用方式 |
 | --- | --- |
-| `Zword-CN-v5.0.0-windows-x64-setup.exe` | 双击后确认，为当前用户安装或升级，保留旧目录和快捷方式 |
-| `Zword-CN-v5.0.0-windows-x64.zip` | 完整便携版，含 GUI、CLI、MCP 和 PowerShell 安装脚本 |
-| `Zword-CN-v5.0.0-windows-x64-gui-only.zip` | 适用于已有上游 0.2.5 引擎的用户 |
+| `Zword-CN-v5.1.0-windows-x64-setup.exe` | 双击后确认，为当前用户安装或升级，保留旧目录和快捷方式 |
+| `Zword-CN-v5.1.0-windows-x64.zip` | 完整便携版，含 GUI、CLI、MCP 和 PowerShell 安装脚本 |
+| `Zword-CN-v5.1.0-windows-x64-gui-only.zip` | 适用于已有上游 0.2.5 引擎的用户 |
 | `SHA256SUMS` | 三个文件的 SHA-256 校验值 |
 
 安装程序和应用均为未经代码签名的社区构建。核对来源与 SHA-256 后再运行。独立安装程序使用 Windows 自带的 .NET Framework。完整 ZIP 内另附可选的 PowerShell 脚本，受本机脚本执行策略约束。可用 `--check-only` 验证内嵌完整包。使用 ZIP 时，请完整解压并保留许可文件。
@@ -40,8 +48,8 @@
 3. 使用独立安装程序从旧的完整安装升级时，安装程序保留原目录，并在用户 Programs 下记录最近备份及三个程序文件的 SHA-256。退出软件，在安装程序所在文件夹中打开 PowerShell，运行下面的命令。第一条只校验记录，第二条会显示确认窗口。完成后保留被替换的版本。配置和项目数据不会自动回退，升级前应另存配置目录。
 
 ```powershell
-.\Zword-CN-v5.0.0-windows-x64-setup.exe --check-backup
-.\Zword-CN-v5.0.0-windows-x64-setup.exe --rollback
+.\Zword-CN-v5.1.0-windows-x64-setup.exe --check-backup
+.\Zword-CN-v5.1.0-windows-x64-setup.exe --rollback
 ```
 
 便携包和 PowerShell 安装脚本不创建这种回退记录。保留其旧目录和配置备份，按需手动恢复。

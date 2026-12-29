@@ -11,7 +11,7 @@ from urllib.request import urlopen
 from io import BytesIO
 
 ROOT = Path(__file__).resolve().parents[2]
-VERSION = "5.0.0"
+VERSION = "5.1.0"
 ENGINE_URL = "https://github.com/sai2fast/zword/releases/download/v0.2.5/zword-v0.2.5-x86_64-pc-windows-msvc.zip"
 ENGINE_ZIP = "4e2518cd4dcf91865cba6732dd13a2447f99c79b7c43e81b143d1ae109327eb6"
 HASHES = {
@@ -81,7 +81,7 @@ def main():
         for val in (str(path), path.as_posix(), re.sub(r"[^a-zA-Z0-9]", "_", str(path))):
             if len(val) > 4 and any(val.encode(enc) in exe for enc in ("utf-8", "utf-16-le")):
                 raise ValueError("Private build path found in the GUI. Set RUSTFLAGS --remap-path-prefix.")
-    for doc in ("QUICKSTART.md", "UPSTREAM.md", "RELEASE.md", "CODEX.md"):
+    for doc in ("QUICKSTART.md", "UPSTREAM.md", "RELEASE.md", "CODEX.md", "MCP.md"):
         contents[doc] = (ROOT / "docs" / "zh-CN" / doc).read_bytes()
     full = {**contents, **dict(engine(args.engine))}
     full["Install-Zword-CN.ps1"] = (ROOT / "gui/scripts/Install-Zword-CN.ps1").read_bytes()

@@ -2,9 +2,13 @@
 
 [简体中文](README.md) · [Illustrated user guide in Chinese](docs/zh-CN/USER-GUIDE.md) · [Upstream README](README.upstream.md) · [Source and notices](docs/zh-CN/UPSTREAM.md)
 
-Zword-CN is an independent community edition of [sai2fast/zword](https://github.com/sai2fast/zword) v0.2.5. Version 5.0.0 focuses on the Windows x64 desktop. The CLI, engine and MCP protocol retain the upstream version.
+Zword-CN is an independent community edition of [sai2fast/zword](https://github.com/sai2fast/zword) v0.2.5. Version 5.1.0 focuses on the Windows x64 desktop. The CLI, engine and MCP protocol retain the upstream version.
 
 ![Zword-CN showing the same function with English controls and a Chinese filename](docs/zh-CN/en-main.png)
+
+## MCP center
+
+Choose **MCP center** on the start screen or run `zword-gui.exe --mcp-center`. Check the local stdio handshake in a temporary store, filter the compact tool list, or attach to a trusted agent session. Generate a Codex TOML snippet, a DeepSeek Harness Web patch or mcpServers JSON for a dedicated sample directory. The exporter creates new files only. Verify the connection in the client separately. [Setup guide in Chinese](docs/zh-CN/MCP.md).
 
 ## Desktop workspace
 

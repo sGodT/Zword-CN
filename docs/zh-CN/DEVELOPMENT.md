@@ -50,13 +50,19 @@ python scripts/package_cn.py --gui "$dest\gui" --out "$dest\release"
 Get-Content "$dest\release\SHA256SUMS"
 ```
 
-手动发布前检查中文路径、语言切换、打开样例、代码文本和 Codex 会话定位。请将安装程序、两份压缩包和校验文件一起放到草稿，检查来源、版本号和未签名提示。仓库自带的上游发布流程面向上游引擎，社区版本使用 `cn-v5.0.0` 一类的标签。社区工作流只生成构建产物，不自动发布。
+手动发布前检查中文路径、语言切换、打开样例、代码文本和 Codex 会话定位。请将安装程序、两份压缩包和校验文件一起放到草稿，检查来源、版本号和未签名提示。仓库自带的上游发布流程面向上游引擎，社区版本使用 `cn-v5.1.0` 一类的标签。社区工作流只生成构建产物，不自动发布。
 
 ## 签名与验收
 
 Windows 构建可使用证书存储中的代码签名证书。将 Windows SDK 的 signtool.exe 加入构建进程 PATH，设置 `ZWORD_CN_SIGN_CERT` 为证书指纹，按需设置 `ZWORD_CN_TIMESTAMP_URL` 为 HTTPS 时间戳服务。使用 `ZWORD_CN_REQUIRE_SIGNATURE=1` 强制缺失证书时中止。签名发生在 GUI 去符号后和安装程序编译后，校验通过后再生成 SHA-256 清单。默认不签名，请在发布说明中保留真实的签名状态。
 
 日常测试跳过在线调用。本机登录后，可在 gui 目录运行 `cargo test --release --locked --lib live_codex_connection -- --ignored`，只发送固定连通性问题。使用自有示例分别验收安装版和便携版，检查旧目录回退、配置、中文显示和 MCP。
+
+## v5.1 MCP 回归
+
+- `gui/src/app/desk/hub.rs` 负责自检、工具清单和会话，`hub/config.rs` 负责三种格式及防覆盖导出。`gui/src/mcp/client.rs` 的临时自检单独选择 compact 模式，常规 GUI 仍使用完整工具集。
+- 在 gui 目录运行 `cargo test --locked --lib app::desk::hub`。手动集成测试先将 `ZCN_PROBE_ENGINE` 指向可信的 0.2.5 服务端，将 `ZCN_EXPORT_DIR` 指向空测试目录，再运行 `cargo test --locked --lib live_mcp_setup -- --ignored --nocapture`。核对三份文件中的中文路径、分离参数和状态目录。请勿提交测试输出。
+- 分别检查引擎缺失、私密模式、同名导出、已存在分析库和中文目录。外部会话验收请参考 [MCP 中心](MCP.md)。
 
 ## v5 回归
 

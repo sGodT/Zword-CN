@@ -251,6 +251,9 @@ impl ZwordApp {
             },
         );
         ui.add_space(tokens::S2);
+        if ui.button(crate::i18n::tr("MCP center")).clicked() {
+            self.desk.open(10);
+        }
         let lang = self.settings.language.picker(ui);
         if lang != self.settings.language {
             self.settings.language = lang;

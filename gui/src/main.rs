@@ -11,7 +11,7 @@ use zword_gui::app::{DetailPanel, LaunchOptions, ZwordApp, parse_hex_address};
 
 const USAGE: &str = "usage: zword-gui [FILE... | --attach SESSION] [--select ADDRESS] [--line N] [--filter TEXT] \
 [--panel disassembly|references|callers|callees|strings|hex|graph|ir|ssa|hir|annotations] [--string-query TEXT] \
-[--server PATH] [--store DIR] [--profile DIR] [--screenshot OUT.png]";
+[--server PATH] [--store DIR] [--profile DIR] [--mcp-center] [--screenshot OUT.png]";
 
 fn parse_args() -> Result<(LaunchOptions, Option<PathBuf>), String> {
     let mut options = LaunchOptions::default();
@@ -45,6 +45,7 @@ fn parse_args() -> Result<(LaunchOptions, Option<PathBuf>), String> {
             }
             "--screenshot" => options.screenshot = Some(PathBuf::from(value("--screenshot")?)),
             "--filter" => options.filter = Some(value("--filter")?),
+            "--mcp-center" => options.mcp_center = true,
             "--profile" => profile = Some(PathBuf::from(value("--profile")?)),
             "--server" | "--store" => {
                 let path = PathBuf::from(value(&arg)?);

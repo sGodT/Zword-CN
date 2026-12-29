@@ -169,6 +169,9 @@ impl ZwordApp {
             }
         }
         app.launch(saved, &options);
+        if options.mcp_center {
+            app.desk.open(10);
+        }
         app.discovery.discover_sessions();
     }
 

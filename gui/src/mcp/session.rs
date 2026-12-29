@@ -225,7 +225,7 @@ pub fn valid_binary_id(id: &str) -> bool {
     lower_hex(id.as_bytes(), 64)
 }
 
-fn session_directory() -> Option<PathBuf> {
+pub(crate) fn session_directory() -> Option<PathBuf> {
     let absolute_env = |key| {
         std::env::var_os(key)
             .map(PathBuf::from)

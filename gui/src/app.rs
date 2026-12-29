@@ -51,6 +51,8 @@ pub use crate::views::inspection::DetailPanel;
 /// Options from the command line.
 #[derive(Debug, Default, Clone)]
 pub struct LaunchOptions {
+    /// Open the MCP center at startup.
+    pub mcp_center: bool,
     pub file: Option<PathBuf>,
     /// More files from the command line, opened in tabs before `file`.
     pub more_files: Vec<PathBuf>,
